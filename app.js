@@ -346,7 +346,17 @@ $('install-btn').addEventListener('click',async()=>{
   if(!deferredInstall)return;deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$('install-btn').classList.add('hidden');
 });
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js').catch(()=>{}));
+  window.addEventListener('load',async()=>{
+    try{
+      const reg=await navigator.serviceWorker.register('service-worker.js',{updateViaCache:'none'});
+      reg.update();
+      let reloaded=false;
+      navigator.serviceWorker.addEventListener('controllerchange',()=>{
+        if(reloaded||sessionStorage.getItem('sw_reloaded'))return;
+        reloaded=true;sessionStorage.setItem('sw_reloaded','1');location.reload();
+      });
+    }catch(e){}
+  });
 }
 
 // 发音语速设置
