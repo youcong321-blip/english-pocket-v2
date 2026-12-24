@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>每日英语口袋本</title>
+<meta name="description" content="适合初学者的每日英语学习应用：单词、口语、对话、语法，离线可用。">
+<meta name="theme-color" content="#0284c7">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="英语口袋本">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="logo">📖</div>
+    <div class="titles"><h1 id="header-title">首页</h1><p>每日积累 · 轻松开口</p></div>
+    <div class="today-badge">今日 <strong id="header-today-count">0</strong></div>
+  </header>
+
+  <main id="main">
+    <!-- 首页 -->
+    <section id="page-home" class="page active">
+      <div class="hero">
+        <h2>今天学一点点，<br>明天开口更自信。</h2>
+        <p id="daily-date"></p>
+        <div class="progress-wrap"><div id="daily-progress" class="progress-bar"></div></div>
+        <p id="daily-progress-text" class="muted-light"></p>
+      </div>
+      <h3 class="section-title">今日任务（Beginner）</h3>
+      <div id="daily-tasks"></div>
+      <button id="checkin-btn" class="primary-btn">✅ 今日打卡</button>
+      <div class="stats-grid">
+        <div class="stat"><strong id="stat-streak">0</strong><span>连续天数</span></div>
+        <div class="stat"><strong id="stat-mastered-home">0</strong><span>已掌握单词</span></div>
+        <div class="stat"><strong id="stat-phrases-home">0</strong><span>已学口语</span></div>
+      </div>
+      <h3 class="section-title">今日 10 个新词</h3>
+      <div id="daily-words"></div>
+      <h3 class="section-title">今日 3 条口语</h3>
+      <div id="daily-phrases"></div>
+    </section>
+
+    <!-- 单词 -->
+    <section id="page-words" class="page">
+      <div class="mode-tabs">
+        <button class="mode-tab active" data-mode="list">词库</button>
+        <button class="mode-tab" data-mode="flashcard">闪卡</button>
+        <button class="mode-tab" data-mode="quiz">随堂测验</button>
+      </div>
+
+      <div id="mode-list">
+        <div class="search-row">
+          <input id="vocab-search" type="search" placeholder="搜索单词或中文释义…" autocomplete="off">
+          <button id="clear-search" aria-label="清空搜索">✕</button>
+        </div>
+        <div id="category-pills" class="pills"></div>
+        <label class="toggle-row"><input type="checkbox" id="toggle-only-mastered"> 只看已掌握 <span id="vocab-count-label" class="muted"></span></label>
+        <div id="vocab-list"></div>
+        <button id="vocab-more" class="ghost-btn">加载更多</button>
+      </div>
+
+      <div id="mode-flashcard" class="hidden">
+        <p class="muted center" id="fc-counter"></p>
+        <div class="flashcard" id="flashcard">
+          <div class="flashcard-inner" id="flashcard-inner">
+            <div class="flash-face flash-front">
+              <span id="fc-category" class="chip"></span>
+              <div id="fc-word" class="fc-word"></div>
+              <div id="fc-phonetic" class="muted"></div>
+              <p class="muted">点卡片看释义</p>
+            </div>
+            <div class="flash-face flash-back">
+              <div id="fc-meaning" class="fc-meaning"></div>
+              <p id="fc-example-en"></p>
+              <p id="fc-example-zh" class="muted"></p>
+            </div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="fc-prev" class="ghost-btn">⬅ 上一张</button>
+          <button id="fc-speak" class="ghost-btn">🔊 发音</button>
+          <button id="fc-next" class="ghost-btn">下一张 ➡</button>
+        </div>
+        <button id="fc-master-btn" class="primary-btn">☆ 标记已掌握</button>
+      </div>
+
+      <div id="mode-quiz" class="hidden">
+        <p class="center">连续答对：<strong id="quiz-streak">0</strong> · 最佳：<strong id="quiz-best">0</strong></p>
+        <div class="card center">
+          <div id="quiz-word" class="fc-word"></div>
+          <div id="quiz-phonetic" class="muted"></div>
+          <button id="quiz-speak" class="ghost-btn small">🔊 听发音</button>
+        </div>
+        <div id="quiz-options"></div>
+        <p id="quiz-feedback" class="center"></p>
+        <button id="quiz-next-btn" class="primary-btn hidden">下一题</button>
+      </div>
+    </section>
+
+    <!-- 口语 -->
+    <section id="page-phrases" class="page">
+      <div class="mode-tabs">
+        <button class="mode-tab active" data-pmode="phrases">实用口语</button>
+        <button class="mode-tab" data-pmode="dialogues">场景对话</button>
+      </div>
+      <div id="pmode-phrases">
+        <div class="search-row"><input id="phrase-search" type="search" placeholder="搜索口语或中文…" autocomplete="off"></div>
+        <div id="scene-pills" class="pills"></div>
+        <p id="phrase-count-label" class="muted"></p>
+        <div id="phrase-list"></div>
+        <button id="phrase-more" class="ghost-btn">加载更多</button>
+      </div>
+      <div id="pmode-dialogues" class="hidden">
+        <div id="dialogue-list"></div>
+        <div id="dialogue-detail"></div>
+      </div>
+    </section>
+
+    <!-- 语法 -->
+    <section id="page-grammar" class="page">
+      <p class="muted">30 个基础语法点，点开看规则、例句和常见错误。</p>
+      <div id="grammar-list"></div>
+    </section>
+
+    <!-- 我的 -->
+    <section id="page-me" class="page">
+      <div class="stats-grid">
+        <div class="stat"><strong id="stat-total">0</strong><span>词库单词</span></div>
+        <div class="stat"><strong id="stat-mastered">0</strong><span>已掌握</span></div>
+        <div class="stat"><strong id="stat-today">0</strong><span>今日学习</span></div>
+        <div class="stat"><strong id="stat-checkins">0</strong><span>累计打卡天</span></div>
+        <div class="stat"><strong id="stat-streak-me">0</strong><span>连续天数</span></div>
+        <div class="stat"><strong id="stat-quiz-best">0</strong><span>测验最佳连对</span></div>
+      </div>
+      <div class="card">
+        <h3>📱 安装到手机主屏幕</h3>
+        <p>用 Chrome 打开本页 → 右上角菜单 →「添加到主屏幕 / 安装应用」。安装后可离线使用，进度保存在本机。</p>
+        <button id="install-btn" class="primary-btn hidden">安装应用</button>
+      </div>
+      <div class="card">
+        <h3>ℹ️ 内容规模</h3>
+        <p id="content-counts" class="muted"></p>
+      </div>
+      <button id="reset-btn" class="danger-btn">重置全部学习进度</button>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-page="home"><span>🏠</span>首页</button>
+    <button class="nav-btn" data-page="words"><span>🔤</span>单词</button>
+    <button class="nav-btn" data-page="phrases"><span>💬</span>口语</button>
+    <button class="nav-btn" data-page="grammar"><span>🧩</span>语法</button>
+    <button class="nav-btn" data-page="me"><span>👤</span>我的</button>
+  </nav>
+  <div id="toast" class="toast hidden"></div>
+</div>
+<script src="vocab.js"></script>
+<script src="phrases.js"></script>
+<script src="dialogues.js"></script>
+<script src="grammar.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

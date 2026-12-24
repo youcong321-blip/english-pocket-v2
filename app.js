@@ -1,0 +1,319 @@
+'use strict';
+const VOCAB = window.VOCAB_DATA || [];
+const PHRASES = window.PHRASES_DATA || [];
+const DIALOGUES = window.DIALOGUES_DATA || [];
+const GRAMMAR = window.GRAMMAR_DATA || [];
+const CATEGORY_NAMES = {family:'家庭',body:'身体',food:'食物',home:'家居日常',clothes:'衣服',school:'学校',work:'工作',travel:'旅行交通',nature:'自然天气',time:'时间数字',verbs:'常用动词',adjectives:'形容词',adverbs:'副词',feelings:'情绪',health:'健康',tech:'科技社会',animals:'动物',materials:'材料',colors:'颜色',shapes:'形状数字',sports:'运动爱好',music:'音乐',people:'人物'};
+const PAGE_TITLES = {home:'首页',words:'单词',phrases:'口语',grammar:'语法',me:'我的'};
+const LS_KEY = 'eng_pocket_v2_state';
+
+function todayStr(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function dayIndex(){const n=new Date();return Math.floor(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())/86400000);}
+function pickDaily(list,count,seedMul){if(!list.length)return[];const start=(dayIndex()*seedMul)%list.length;const out=[];for(let i=0;i<count;i++)out.push(list[(start+i)%list.length]);return out;}
+
+let state;
+try{state=JSON.parse(localStorage.getItem(LS_KEY))||null;}catch(e){state=null;}
+if(!state||typeof state!=='object')state={};
+state.mastered=state.mastered||[]; state.learnedPhrases=state.learnedPhrases||[];
+state.checkins=state.checkins||[]; state.quizStreak=state.quizStreak||0; state.quizBest=state.quizBest||0;
+state.todayCountByDate=state.todayCountByDate||{};
+// 每日任务：日期变化时重新生成
+if(!state.daily||state.daily.date!==todayStr()){
+  state.daily={date:todayStr(),
+    wordIds:pickDaily(VOCAB,10,10).map(w=>w.id),
+    phraseIds:pickDaily(PHRASES,3,3).map(p=>p.id),
+    dialogueId:DIALOGUES.length?DIALOGUES[dayIndex()%DIALOGUES.length].id:null,
+    grammarId:GRAMMAR.length?GRAMMAR[dayIndex()%GRAMMAR.length].id:null,
+    doneWords:[],donePhrases:[],dialogueDone:false,grammarDone:false};
+}
+function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){}}
+save();
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastTimer;
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),2200);}
+function speak(text){
+  if(!('speechSynthesis' in window)){toast('此浏览器不支持语音发音');return;}
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=0.9;
+  const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith('en'));
+  if(v)u.voice=v;
+  speechSynthesis.speak(u);
+}
+function bumpToday(){const d=todayStr();state.todayCountByDate[d]=(state.todayCountByDate[d]||0)+1;save();updateStats();}
+function streak(){
+  const set=new Set(state.checkins);let n=0;const d=new Date();
+  if(!set.has(todayStr(d)))d.setDate(d.getDate()-1);
+  while(set.has(todayStr(d))){n++;d.setDate(d.getDate()-1);}
+  return n;
+}
+function isMastered(id){return state.mastered.includes(id);}
+function toggleMaster(id){
+  if(isMastered(id)){state.mastered=state.mastered.filter(x=>x!==id);toast('已取消掌握标记');}
+  else{state.mastered.push(id);toast('🎉 已标记为掌握');bumpToday();
+    if(state.daily.wordIds.includes(id)&&!state.daily.doneWords.includes(id))state.daily.doneWords.push(id);}
+  save();renderVocab(false);renderDaily();updateStats();updateFlashcardMasterBtn();
+}
+
+// ---------- 导航 ----------
+function switchPage(page){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  $('page-'+page).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
+  $('header-title').textContent=PAGE_TITLES[page];
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>switchPage(b.dataset.page)));
+
+// ---------- 首页 / 每日任务 ----------
+function dailyProgress(){
+  const total=state.daily.wordIds.length+state.daily.phraseIds.length+2;
+  const done=state.daily.doneWords.length+state.daily.donePhrases.length+(state.daily.dialogueDone?1:0)+(state.daily.grammarDone?1:0);
+  return{done,total};
+}
+function renderDaily(){
+  const now=new Date();
+  $('daily-date').textContent=now.getFullYear()+'年'+(now.getMonth()+1)+'月'+now.getDate()+'日 · Beginner 每日计划';
+  const{done,total}=dailyProgress();
+  $('daily-progress').style.width=(total?Math.round(done/total*100):0)+'%';
+  $('daily-progress-text').textContent='今日任务完成 '+done+' / '+total;
+  const dlg=DIALOGUES.find(d=>d.id===state.daily.dialogueId);
+  const grm=GRAMMAR.find(g=>g.id===state.daily.grammarId);
+  const tasks=[
+    {done:state.daily.doneWords.length>=state.daily.wordIds.length,title:'学习 10 个新单词',sub:'已掌握 '+state.daily.doneWords.length+' / '+state.daily.wordIds.length,act:()=>switchPage('words')},
+    {done:state.daily.donePhrases.length>=state.daily.phraseIds.length,title:'练习 3 条实用口语',sub:'已学 '+state.daily.donePhrases.length+' / '+state.daily.phraseIds.length,act:()=>switchPage('phrases')},
+    {done:state.daily.dialogueDone,title:'场景对话跟读',sub:dlg?dlg.title:'',act:()=>{switchPage('phrases');switchPhraseMode('dialogues');if(dlg)openDialogue(dlg.id);}},
+    {done:state.daily.grammarDone,title:'今日语法',sub:grm?grm.title:'',act:()=>switchPage('grammar')}
+  ];
+  $('daily-tasks').innerHTML='';
+  tasks.forEach(t=>{
+    const b=document.createElement('button');b.className='task-row'+(t.done?' done':'');
+    b.innerHTML='<span class="check">'+(t.done?'✓':'')+'</span><span><strong>'+esc(t.title)+'</strong><small>'+esc(t.sub)+'</small></span>';
+    b.addEventListener('click',t.act);$('daily-tasks').appendChild(b);
+  });
+  const checked=state.checkins.includes(todayStr());
+  $('checkin-btn').textContent=checked?'✅ 今日已打卡（连续 '+streak()+' 天）':'✅ 今日打卡';
+  // 今日词/口语卡片
+  $('daily-words').innerHTML=state.daily.wordIds.map(id=>{const w=VOCAB.find(v=>v.id===id);return w?wordCardHTML(w):'';}).join('');
+  bindWordCards($('daily-words'));
+  $('daily-phrases').innerHTML=state.daily.phraseIds.map(id=>{const p=PHRASES.find(x=>x.id===id);return p?phraseCardHTML(p):'';}).join('');
+  bindPhraseCards($('daily-phrases'));
+}
+$('checkin-btn').addEventListener('click',()=>{
+  if(!state.checkins.includes(todayStr())){state.checkins.push(todayStr());save();toast('🎉 打卡成功！连续 '+streak()+' 天');}
+  else toast('今天已经打过卡啦');
+  renderDaily();updateStats();
+});
+
+// ---------- 单词 ----------
+let currentCategory='all', vocabShown=60;
+function filteredVocab(){
+  const q=$('vocab-search').value.trim().toLowerCase();
+  const only=$('toggle-only-mastered').checked;
+  return VOCAB.filter(w=>(currentCategory==='all'||w.category===currentCategory)
+    &&(!only||isMastered(w.id))
+    &&(!q||w.word.toLowerCase().includes(q)||w.meaning.includes(q)));
+}
+function wordCardHTML(w){
+  const m=isMastered(w.id);
+  return '<div class="word-card"><div class="word-head"><span class="w">'+esc(w.word)+'</span><span class="pos">'+esc(w.pos)+'</span><span class="muted">'+esc(w.phonetic)+'</span><span class="chip">'+esc(CATEGORY_NAMES[w.category]||w.category)+'</span></div>'
+    +'<div class="meaning">'+esc(w.meaning)+'</div>'
+    +'<p class="example">'+esc(w.en)+'</p><p class="example muted">'+esc(w.zh)+'</p>'
+    +'<div class="card-actions"><button class="icon-btn" data-speak="'+esc(w.word)+'">🔊 发音</button>'
+    +'<button class="icon-btn'+(m?' mastered':'')+'" data-master="'+w.id+'">'+(m?'★ 已掌握':'☆ 标记掌握')+'</button></div></div>';
+}
+function bindWordCards(root){
+  root.querySelectorAll('[data-speak]').forEach(b=>b.addEventListener('click',()=>speak(b.dataset.speak)));
+  root.querySelectorAll('[data-master]').forEach(b=>b.addEventListener('click',()=>toggleMaster(Number(b.dataset.master))));
+}
+function renderCategoryPills(){
+  const cats=['all',...new Set(VOCAB.map(w=>w.category))];
+  $('category-pills').innerHTML=cats.map(c=>'<button class="pill'+(c===currentCategory?' active':'')+'" data-cat="'+c+'">'+(c==='all'?'全部':(CATEGORY_NAMES[c]||c))+'</button>').join('');
+  $('category-pills').querySelectorAll('.pill').forEach(b=>b.addEventListener('click',()=>{currentCategory=b.dataset.cat;vocabShown=60;renderCategoryPills();renderVocab();resetFlashcards();}));
+}
+function renderVocab(reset=true){
+  if(reset)vocabShown=60;
+  const list=filteredVocab();
+  $('vocab-count-label').textContent='共 '+list.length+' 个';
+  $('vocab-list').innerHTML=list.slice(0,vocabShown).map(wordCardHTML).join('')||'<p class="muted center">没有找到单词，换个关键词试试。</p>';
+  bindWordCards($('vocab-list'));
+  $('vocab-more').style.display=list.length>vocabShown?'block':'none';
+}
+$('vocab-search').addEventListener('input',()=>{renderVocab();resetFlashcards();});
+$('clear-search').addEventListener('click',()=>{$('vocab-search').value='';renderVocab();resetFlashcards();});
+$('toggle-only-mastered').addEventListener('change',()=>{renderVocab();resetFlashcards();});
+$('vocab-more').addEventListener('click',()=>{vocabShown+=60;renderVocab(false);});
+
+// 单词子模式
+document.querySelectorAll('#page-words .mode-tab').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#page-words .mode-tab').forEach(x=>x.classList.toggle('active',x===b));
+  ['list','flashcard','quiz'].forEach(m=>$('mode-'+m).classList.toggle('hidden',m!==b.dataset.mode));
+  if(b.dataset.mode==='flashcard')renderFlashcard();
+  if(b.dataset.mode==='quiz')newQuiz();
+}));
+
+// ---------- 闪卡 ----------
+let fcIndex=0;
+function fcList(){const l=filteredVocab();return l.length?l:VOCAB;}
+function resetFlashcards(){fcIndex=0;}
+function renderFlashcard(){
+  const list=fcList();if(!list.length)return;
+  fcIndex=((fcIndex%list.length)+list.length)%list.length;
+  const w=list[fcIndex];
+  $('flashcard-inner').classList.remove('flipped');
+  $('fc-category').textContent=CATEGORY_NAMES[w.category]||w.category;
+  $('fc-word').textContent=w.word;$('fc-phonetic').textContent=w.phonetic+' · '+w.pos;
+  $('fc-meaning').textContent=w.meaning;$('fc-example-en').textContent=w.en;$('fc-example-zh').textContent=w.zh;
+  $('fc-counter').textContent=(fcIndex+1)+' / '+list.length;
+  updateFlashcardMasterBtn();
+}
+function updateFlashcardMasterBtn(){
+  const list=fcList();if(!list.length)return;const w=list[((fcIndex%list.length)+list.length)%list.length];
+  $('fc-master-btn').textContent=isMastered(w.id)?'★ 已掌握（点此取消）':'☆ 标记已掌握';
+}
+$('flashcard').addEventListener('click',()=>$('flashcard-inner').classList.toggle('flipped'));
+$('fc-next').addEventListener('click',()=>{fcIndex++;renderFlashcard();});
+$('fc-prev').addEventListener('click',()=>{fcIndex--;renderFlashcard();});
+$('fc-speak').addEventListener('click',()=>{const l=fcList();if(l.length)speak(l[((fcIndex%l.length)+l.length)%l.length].word);});
+$('fc-master-btn').addEventListener('click',()=>{const l=fcList();if(l.length)toggleMaster(l[((fcIndex%l.length)+l.length)%l.length].id);});
+
+// ---------- 测验 ----------
+let quizAnswer=null,quizLocked=false;
+function newQuiz(){
+  if(VOCAB.length<4)return;
+  quizLocked=false;$('quiz-feedback').textContent='';$('quiz-next-btn').classList.add('hidden');
+  quizAnswer=VOCAB[Math.floor(Math.random()*VOCAB.length)];
+  const opts=new Set([quizAnswer]);
+  while(opts.size<4)opts.add(VOCAB[Math.floor(Math.random()*VOCAB.length)]);
+  const arr=[...opts].sort(()=>Math.random()-0.5);
+  $('quiz-word').textContent=quizAnswer.word;$('quiz-phonetic').textContent=quizAnswer.phonetic;
+  $('quiz-streak').textContent=state.quizStreak;$('quiz-best').textContent=state.quizBest;
+  $('quiz-options').innerHTML=arr.map(w=>'<button class="quiz-opt" data-id="'+w.id+'">'+esc(w.meaning)+'</button>').join('');
+  $('quiz-options').querySelectorAll('.quiz-opt').forEach(b=>b.addEventListener('click',()=>{
+    if(quizLocked)return;quizLocked=true;
+    const ok=Number(b.dataset.id)===quizAnswer.id;
+    b.classList.add(ok?'correct':'wrong');
+    if(!ok)$('quiz-options').querySelector('[data-id="'+quizAnswer.id+'"]').classList.add('correct');
+    if(ok){state.quizStreak++;state.quizBest=Math.max(state.quizBest,state.quizStreak);$('quiz-feedback').textContent='✅ 回答正确！';bumpToday();}
+    else{state.quizStreak=0;$('quiz-feedback').textContent='❌ 正确答案：'+quizAnswer.meaning;}
+    save();$('quiz-streak').textContent=state.quizStreak;$('quiz-best').textContent=state.quizBest;
+    $('quiz-next-btn').classList.remove('hidden');updateStats();
+  }));
+}
+$('quiz-next-btn').addEventListener('click',newQuiz);
+$('quiz-speak').addEventListener('click',()=>{if(quizAnswer)speak(quizAnswer.word);});
+
+// ---------- 口语 ----------
+let currentScene='all',phraseShown=60;
+function phraseCardHTML(p){
+  const learned=state.learnedPhrases.includes(p.id);
+  return '<div class="phrase-card"><div class="word-head"><span class="w" style="font-size:18px">'+esc(p.en)+'</span><span class="chip">'+esc(p.scene)+'</span></div>'
+    +'<div class="meaning">'+esc(p.zh)+'</div><p class="muted">语气：'+esc(p.tone)+'</p>'
+    +'<p class="example">'+esc(p.example)+'</p><p class="example muted">'+esc(p.exampleZh)+'</p>'
+    +'<div class="card-actions"><button class="icon-btn" data-pspeak="'+esc(p.en)+'">🔊 发音</button>'
+    +'<button class="icon-btn'+(learned?' mastered':'')+'" data-plearn="'+p.id+'">'+(learned?'★ 已学':'☆ 标记已学')+'</button></div></div>';
+}
+function bindPhraseCards(root){
+  root.querySelectorAll('[data-pspeak]').forEach(b=>b.addEventListener('click',()=>speak(b.dataset.pspeak)));
+  root.querySelectorAll('[data-plearn]').forEach(b=>b.addEventListener('click',()=>{
+    const id=Number(b.dataset.plearn);
+    if(state.learnedPhrases.includes(id))state.learnedPhrases=state.learnedPhrases.filter(x=>x!==id);
+    else{state.learnedPhrases.push(id);bumpToday();if(state.daily.phraseIds.includes(id)&&!state.daily.donePhrases.includes(id))state.daily.donePhrases.push(id);toast('🎉 已标记为已学');}
+    save();renderPhrases(false);renderDaily();updateStats();
+  }));
+}
+function filteredPhrases(){
+  const q=$('phrase-search').value.trim().toLowerCase();
+  return PHRASES.filter(p=>(currentScene==='all'||p.scene===currentScene)&&(!q||p.en.toLowerCase().includes(q)||p.zh.includes(q)));
+}
+function renderScenePills(){
+  const scenes=['all',...new Set(PHRASES.map(p=>p.scene))];
+  $('scene-pills').innerHTML=scenes.map(s=>'<button class="pill'+(s===currentScene?' active':'')+'" data-scene="'+esc(s)+'">'+(s==='all'?'全部':esc(s))+'</button>').join('');
+  $('scene-pills').querySelectorAll('.pill').forEach(b=>b.addEventListener('click',()=>{currentScene=b.dataset.scene;renderScenePills();renderPhrases();}));
+}
+function renderPhrases(reset=true){
+  if(reset)phraseShown=60;
+  const list=filteredPhrases();
+  $('phrase-count-label').textContent='共 '+list.length+' 条';
+  $('phrase-list').innerHTML=list.slice(0,phraseShown).map(phraseCardHTML).join('')||'<p class="muted center">没有找到口语表达。</p>';
+  bindPhraseCards($('phrase-list'));
+  $('phrase-more').style.display=list.length>phraseShown?'block':'none';
+}
+$('phrase-search').addEventListener('input',()=>renderPhrases());
+$('phrase-more').addEventListener('click',()=>{phraseShown+=60;renderPhrases(false);});
+
+function switchPhraseMode(mode){
+  document.querySelectorAll('#page-phrases .mode-tab').forEach(x=>x.classList.toggle('active',x.dataset.pmode===mode));
+  $('pmode-phrases').classList.toggle('hidden',mode!=='phrases');
+  $('pmode-dialogues').classList.toggle('hidden',mode!=='dialogues');
+}
+document.querySelectorAll('#page-phrases .mode-tab').forEach(b=>b.addEventListener('click',()=>switchPhraseMode(b.dataset.pmode)));
+
+// ---------- 对话 ----------
+function renderDialogueList(){
+  $('dialogue-list').innerHTML=DIALOGUES.map(d=>'<button class="task-row" data-dialogue="'+d.id+'"><span class="check">💬</span><span><strong>'+esc(d.title)+'</strong><small>'+esc(d.scene)+' · '+d.lines.length+' 句</small></span></button>').join('');
+  $('dialogue-list').querySelectorAll('[data-dialogue]').forEach(b=>b.addEventListener('click',()=>openDialogue(Number(b.dataset.dialogue))));
+}
+function openDialogue(id){
+  const d=DIALOGUES.find(x=>x.id===id);if(!d)return;
+  $('dialogue-detail').innerHTML='<div class="card"><h3>'+esc(d.title)+'</h3><p class="muted">'+esc(d.scene)+'</p>'
+    +d.lines.map(l=>'<div class="dialogue-line"><div class="avatar">'+esc((l.role||'?')[0])+'</div><div class="bubble"><div class="muted">'+esc(l.speaker)+' · '+esc(l.role)+'</div><div class="en">'+esc(l.en)+'<button class="speak-mini" data-say="'+esc(l.en)+'">🔊</button></div><div class="zh">'+esc(l.zh)+'</div></div></div>').join('')
+    +'<h4>重点词汇</h4><p>'+d.keyWords.map(k=>'<span class="chip">'+esc(k.en)+' '+esc(k.zh)+'</span>').join(' ')+'</p>'
+    +'<h4>重点句型</h4><p class="example">'+esc(d.keySentence.en)+'<button class="speak-mini" data-say="'+esc(d.keySentence.en)+'">🔊</button></p><p class="muted">'+esc(d.keySentence.zh)+'</p>'
+    +'<button class="primary-btn" id="dialogue-done-btn">✅ 跟读完成</button></div>';
+  $('dialogue-detail').querySelectorAll('[data-say]').forEach(b=>b.addEventListener('click',()=>speak(b.dataset.say)));
+  $('dialogue-done-btn').addEventListener('click',()=>{
+    if(state.daily.dialogueId===id)state.daily.dialogueDone=true;
+    bumpToday();save();renderDaily();toast('🎉 对话跟读完成');
+  });
+  $('dialogue-detail').scrollIntoView({behavior:'smooth'});
+}
+
+// ---------- 语法 ----------
+function renderGrammar(){
+  $('grammar-list').innerHTML=GRAMMAR.map(g=>'<details class="grammar" data-grammar="'+g.id+'"><summary>'+esc(g.title)+'</summary>'
+    +'<p><strong>规则：</strong>'+esc(g.rule)+'</p><p>'+esc(g.explain)+'</p>'
+    +g.examples.map(e=>'<p class="example">'+esc(e.en)+'<button class="speak-mini" data-say="'+esc(e.en)+'">🔊</button></p><p class="example muted">'+esc(e.zh)+'</p>').join('')
+    +'<div class="mistake">⚠️ 常见错误：'+esc(g.mistake)+'</div>'
+    +'<button class="primary-btn" data-gdone="'+g.id+'">✅ 学完这个语法点</button></details>').join('');
+  $('grammar-list').querySelectorAll('[data-say]').forEach(b=>b.addEventListener('click',()=>speak(b.dataset.say)));
+  $('grammar-list').querySelectorAll('[data-gdone]').forEach(b=>b.addEventListener('click',()=>{
+    if(state.daily.grammarId===Number(b.dataset.gdone))state.daily.grammarDone=true;
+    bumpToday();save();renderDaily();toast('🎉 语法学习完成');
+  }));
+}
+
+// ---------- 统计 / 我的 ----------
+function updateStats(){
+  const today=state.todayCountByDate[todayStr()]||0;
+  $('header-today-count').textContent=today;
+  $('stat-streak').textContent=streak();$('stat-streak-me').textContent=streak();
+  $('stat-mastered-home').textContent=state.mastered.length;
+  $('stat-phrases-home').textContent=state.learnedPhrases.length;
+  $('stat-total').textContent=VOCAB.length;
+  $('stat-mastered').textContent=state.mastered.length;
+  $('stat-today').textContent=today;
+  $('stat-checkins').textContent=state.checkins.length;
+  $('stat-quiz-best').textContent=state.quizBest;
+  $('content-counts').textContent='单词 '+VOCAB.length+' 个 · 口语 '+PHRASES.length+' 条 · 场景对话 '+DIALOGUES.length+' 组 · 语法点 '+GRAMMAR.length+' 个';
+}
+$('reset-btn').addEventListener('click',()=>{
+  if(confirm('确定要重置全部学习进度吗？此操作不可恢复。')){
+    localStorage.removeItem(LS_KEY);location.reload();
+  }
+});
+
+// PWA 安装提示
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('install-btn').classList.remove('hidden');});
+$('install-btn').addEventListener('click',async()=>{
+  if(!deferredInstall)return;deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$('install-btn').classList.add('hidden');
+});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js').catch(()=>{}));
+}
+
+// 初始化
+renderCategoryPills();renderVocab();renderScenePills();renderPhrases();
+renderDialogueList();renderGrammar();renderDaily();updateStats();
