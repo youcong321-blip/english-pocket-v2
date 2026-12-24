@@ -8,27 +8,44 @@ const PAGE_TITLES = {home:'首页',words:'单词',phrases:'口语',grammar:'语�
 const LS_KEY = 'eng_pocket_v2_state';
 
 function todayStr(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-function dayIndex(){const n=new Date();return Math.floor(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())/86400000);}
+// 使用本地日历年月日计算日序号，与 todayStr() 保持同一时区语义。
+function dayIndex(d=new Date()){return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);}
 function pickDaily(list,count,seedMul){if(!list.length)return[];const start=(dayIndex()*seedMul)%list.length;const out=[];for(let i=0;i<count;i++)out.push(list[(start+i)%list.length]);return out;}
 
-let state;
-try{state=JSON.parse(localStorage.getItem(LS_KEY))||null;}catch(e){state=null;}
-if(!state||typeof state!=='object')state={};
-state.mastered=state.mastered||[]; state.learnedPhrases=state.learnedPhrases||[];
-state.checkins=state.checkins||[]; state.quizStreak=state.quizStreak||0; state.quizBest=state.quizBest||0;
-state.todayCountByDate=state.todayCountByDate||{};
-state.todayCountedByDate=state.todayCountedByDate||{};
-state.speechRate=state.speechRate||0.9;
-// 每日任务：日期变化时重新生成
-if(!state.daily||state.daily.date!==todayStr()){
+let state, storageRecoveryNotice=false, storageWriteWarning=false;
+try{
+  const raw=localStorage.getItem(LS_KEY);
+  state=raw?JSON.parse(raw):null;
+  if(raw&&(!state||typeof state!=='object'||Array.isArray(state)))throw new Error('Invalid saved state');
+}catch(e){
+  try{const raw=localStorage.getItem(LS_KEY);if(raw)localStorage.setItem(LS_KEY+'_corrupt_backup',raw);}catch(_){}
+  state=null;storageRecoveryNotice=true;
+}
+if(!state||typeof state!=='object'||Array.isArray(state))state={};
+const isRecord=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+state.mastered=Array.isArray(state.mastered)?state.mastered:[];
+state.learnedPhrases=Array.isArray(state.learnedPhrases)?state.learnedPhrases:[];
+state.checkins=Array.isArray(state.checkins)?state.checkins:[];
+state.quizStreak=Number.isFinite(state.quizStreak)?Math.max(0,state.quizStreak):0;
+state.quizBest=Number.isFinite(state.quizBest)?Math.max(0,state.quizBest):0;
+state.todayCountByDate=isRecord(state.todayCountByDate)?state.todayCountByDate:{};
+state.todayCountedByDate=isRecord(state.todayCountedByDate)?state.todayCountedByDate:{};
+state.speechRate=Number.isFinite(state.speechRate)?Math.min(1.5,Math.max(0.5,state.speechRate)):0.9;
+// 每日任务：校验结构后按本地日历日期生成或恢复。
+if(!isRecord(state.daily)||state.daily.date!==todayStr()
+  ||!Array.isArray(state.daily.wordIds)||!Array.isArray(state.daily.phraseIds)
+  ||!Array.isArray(state.daily.doneWords)||!Array.isArray(state.daily.donePhrases)){
   state.daily={date:todayStr(),
     wordIds:pickDaily(VOCAB,10,10).map(w=>w.id),
     phraseIds:pickDaily(PHRASES,3,3).map(p=>p.id),
     dialogueId:DIALOGUES.length?DIALOGUES[dayIndex()%DIALOGUES.length].id:null,
     grammarId:GRAMMAR.length?GRAMMAR[dayIndex()%GRAMMAR.length].id:null,
     doneWords:[],donePhrases:[],dialogueDone:false,grammarDone:false};
+}else{
+  state.daily.dialogueDone=!!state.daily.dialogueDone;
+  state.daily.grammarDone=!!state.daily.grammarDone;
 }
-function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){}}
+function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(state));storageWriteWarning=false;return true;}catch(e){storageWriteWarning=true;return false;}}
 save();
 
 const $=id=>document.getElementById(id);
@@ -50,6 +67,7 @@ function pickVoice(){
   return vs.sort((a,b)=>score(b)-score(a))[0];
 }
 if('speechSynthesis' in window){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();}
+let warnedNoEnglishVoice=false,warnedRemoteVoice=false;
 function speak(text){
   if(!('speechSynthesis' in window)){toast('此浏览器不支持语音发音');return;}
   speechSynthesis.cancel();
@@ -58,7 +76,18 @@ function speak(text){
   // 单词慢一点听清，句子接近正常语速；可在「我的」里调速
   u.rate=words<=2?state.speechRate:Math.min(1.05,state.speechRate+0.1);
   u.pitch=1;
-  const v=pickVoice(); if(v)u.voice=v;
+  const v=pickVoice();
+  if(v){
+    u.voice=v;
+    if(v.localService===false&&!warnedRemoteVoice){
+      toast('当前英文语音可能需要网络，离线发音请在手机语音设置中下载英文语音包');
+      warnedRemoteVoice=true;
+    }
+  }else if(!warnedNoEnglishVoice){
+    toast('未检测到可用英文语音；请检查浏览器语音服务并下载英文语音包');
+    warnedNoEnglishVoice=true;
+  }
+  // Web Speech API 无法保证设备已安装离线语音包；保留系统默认语音兜底。
   speechSynthesis.speak(u);
 }
 // 今日学习计数：同一项目同一天只计一次，取消标记时同步减回，避免反复点把数字刷高
@@ -85,9 +114,14 @@ function streak(){
 }
 function isMastered(id){return state.mastered.includes(id);}
 function toggleMaster(id){
-  if(isMastered(id)){state.mastered=state.mastered.filter(x=>x!==id);unbumpToday('word:'+id);toast('已取消掌握标记');}
-  else{state.mastered.push(id);toast('🎉 已标记为掌握');bumpToday('word:'+id);
-    if(state.daily.wordIds.includes(id)&&!state.daily.doneWords.includes(id))state.daily.doneWords.push(id);}
+  if(isMastered(id)){
+    state.mastered=state.mastered.filter(x=>x!==id);
+    state.daily.doneWords=state.daily.doneWords.filter(x=>x!==id);
+    unbumpToday('word:'+id);toast('已取消掌握标记');
+  }else{
+    state.mastered.push(id);toast('🎉 已标记为掌握');bumpToday('word:'+id);
+    if(state.daily.wordIds.includes(id)&&!state.daily.doneWords.includes(id))state.daily.doneWords.push(id);
+  }
   save();renderVocab(false);renderDaily();updateStats();updateFlashcardMasterBtn();
 }
 
@@ -230,7 +264,7 @@ function newQuiz(){
     const ok=Number(b.dataset.id)===quizAnswer.id;
     b.classList.add(ok?'correct':'wrong');
     if(!ok)$('quiz-options').querySelector('[data-id="'+quizAnswer.id+'"]').classList.add('correct');
-    if(ok){state.quizStreak++;state.quizBest=Math.max(state.quizBest,state.quizStreak);$('quiz-feedback').textContent='✅ 回答正确！';bumpToday('quiz:'+Date.now());}
+    if(ok){state.quizStreak++;state.quizBest=Math.max(state.quizBest,state.quizStreak);$('quiz-feedback').textContent='✅ 回答正确！';bumpToday('quiz-word:'+quizAnswer.id);}
     else{state.quizStreak=0;$('quiz-feedback').textContent='❌ 正确答案：'+quizAnswer.meaning;}
     save();$('quiz-streak').textContent=state.quizStreak;$('quiz-best').textContent=state.quizBest;
     $('quiz-next-btn').classList.remove('hidden');updateStats();
@@ -253,8 +287,15 @@ function bindPhraseCards(root){
   root.querySelectorAll('[data-pspeak]').forEach(b=>b.addEventListener('click',()=>speak(b.dataset.pspeak)));
   root.querySelectorAll('[data-plearn]').forEach(b=>b.addEventListener('click',()=>{
     const id=Number(b.dataset.plearn);
-    if(state.learnedPhrases.includes(id)){state.learnedPhrases=state.learnedPhrases.filter(x=>x!==id);unbumpToday('phrase:'+id);}
-    else{state.learnedPhrases.push(id);bumpToday('phrase:'+id);if(state.daily.phraseIds.includes(id)&&!state.daily.donePhrases.includes(id))state.daily.donePhrases.push(id);toast('🎉 已标记为已学');}
+    if(state.learnedPhrases.includes(id)){
+      state.learnedPhrases=state.learnedPhrases.filter(x=>x!==id);
+      state.daily.donePhrases=state.daily.donePhrases.filter(x=>x!==id);
+      unbumpToday('phrase:'+id);toast('已取消已学标记');
+    }else{
+      state.learnedPhrases.push(id);bumpToday('phrase:'+id);
+      if(state.daily.phraseIds.includes(id)&&!state.daily.donePhrases.includes(id))state.daily.donePhrases.push(id);
+      toast('🎉 已标记为已学');
+    }
     save();renderPhrases(false);renderDaily();updateStats();
   }));
 }
@@ -371,3 +412,5 @@ renderSpeechRate();
 // 初始化
 renderCategoryPills();renderVocab();renderScenePills();renderPhrases();
 renderDialogueList();renderGrammar();renderDaily();updateStats();
+if(storageRecoveryNotice)toast('检测到损坏的学习记录，已备份原数据并初始化进度');
+else if(storageWriteWarning)toast('学习记录暂时无法保存，请检查手机存储空间或浏览器设置');
