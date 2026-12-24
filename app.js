@@ -17,6 +17,8 @@ if(!state||typeof state!=='object')state={};
 state.mastered=state.mastered||[]; state.learnedPhrases=state.learnedPhrases||[];
 state.checkins=state.checkins||[]; state.quizStreak=state.quizStreak||0; state.quizBest=state.quizBest||0;
 state.todayCountByDate=state.todayCountByDate||{};
+state.todayCountedByDate=state.todayCountedByDate||{};
+state.speechRate=state.speechRate||0.9;
 // 每日任务：日期变化时重新生成
 if(!state.daily||state.daily.date!==todayStr()){
   state.daily={date:todayStr(),
@@ -33,15 +35,48 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let toastTimer;
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),2200);}
+function pickVoice(){
+  const vs=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith('en'));
+  if(!vs.length)return null;
+  const score=v=>{
+    let n=0;const name=(v.name||'').toLowerCase();
+    if(v.lang==='en-US')n+=40; else if(v.lang&&v.lang.startsWith('en'))n+=20;
+    if(v.localService)n+=30; // 本地语音离线可用、延迟低，避免离线时切到慢速兜底语音
+    if(name.includes('google us english'))n+=25;
+    if(name.includes('samantha')||name.includes('zira')||name.includes('aria')||name.includes('jenny'))n+=15;
+    if(name.includes('compact')||name.includes('novelty')||name.includes('whisper'))n-=30;
+    return n;
+  };
+  return vs.sort((a,b)=>score(b)-score(a))[0];
+}
+if('speechSynthesis' in window){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();}
 function speak(text){
   if(!('speechSynthesis' in window)){toast('此浏览器不支持语音发音');return;}
   speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=0.9;
-  const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith('en'));
-  if(v)u.voice=v;
+  const u=new SpeechSynthesisUtterance(text);u.lang='en-US';
+  const words=String(text).trim().split(/\s+/).length;
+  // 单词慢一点听清，句子接近正常语速；可在「我的」里调速
+  u.rate=words<=2?state.speechRate:Math.min(1.05,state.speechRate+0.1);
+  u.pitch=1;
+  const v=pickVoice(); if(v)u.voice=v;
   speechSynthesis.speak(u);
 }
-function bumpToday(){const d=todayStr();state.todayCountByDate[d]=(state.todayCountByDate[d]||0)+1;save();updateStats();}
+// 今日学习计数：同一项目同一天只计一次，取消标记时同步减回，避免反复点把数字刷高
+function bumpToday(key){
+  const d=todayStr();
+  if(key){
+    const set=state.todayCountedByDate[d]=state.todayCountedByDate[d]||[];
+    if(set.includes(key))return;
+    set.push(key);
+  }
+  state.todayCountByDate[d]=(state.todayCountByDate[d]||0)+1;save();updateStats();
+}
+function unbumpToday(key){
+  const d=todayStr();const set=state.todayCountedByDate[d]||[];
+  const i=set.indexOf(key); if(i<0)return;
+  set.splice(i,1);
+  state.todayCountByDate[d]=Math.max(0,(state.todayCountByDate[d]||0)-1);save();updateStats();
+}
 function streak(){
   const set=new Set(state.checkins);let n=0;const d=new Date();
   if(!set.has(todayStr(d)))d.setDate(d.getDate()-1);
@@ -50,8 +85,8 @@ function streak(){
 }
 function isMastered(id){return state.mastered.includes(id);}
 function toggleMaster(id){
-  if(isMastered(id)){state.mastered=state.mastered.filter(x=>x!==id);toast('已取消掌握标记');}
-  else{state.mastered.push(id);toast('🎉 已标记为掌握');bumpToday();
+  if(isMastered(id)){state.mastered=state.mastered.filter(x=>x!==id);unbumpToday('word:'+id);toast('已取消掌握标记');}
+  else{state.mastered.push(id);toast('🎉 已标记为掌握');bumpToday('word:'+id);
     if(state.daily.wordIds.includes(id)&&!state.daily.doneWords.includes(id))state.daily.doneWords.push(id);}
   save();renderVocab(false);renderDaily();updateStats();updateFlashcardMasterBtn();
 }
@@ -195,7 +230,7 @@ function newQuiz(){
     const ok=Number(b.dataset.id)===quizAnswer.id;
     b.classList.add(ok?'correct':'wrong');
     if(!ok)$('quiz-options').querySelector('[data-id="'+quizAnswer.id+'"]').classList.add('correct');
-    if(ok){state.quizStreak++;state.quizBest=Math.max(state.quizBest,state.quizStreak);$('quiz-feedback').textContent='✅ 回答正确！';bumpToday();}
+    if(ok){state.quizStreak++;state.quizBest=Math.max(state.quizBest,state.quizStreak);$('quiz-feedback').textContent='✅ 回答正确！';bumpToday('quiz:'+Date.now());}
     else{state.quizStreak=0;$('quiz-feedback').textContent='❌ 正确答案：'+quizAnswer.meaning;}
     save();$('quiz-streak').textContent=state.quizStreak;$('quiz-best').textContent=state.quizBest;
     $('quiz-next-btn').classList.remove('hidden');updateStats();
@@ -218,8 +253,8 @@ function bindPhraseCards(root){
   root.querySelectorAll('[data-pspeak]').forEach(b=>b.addEventListener('click',()=>speak(b.dataset.pspeak)));
   root.querySelectorAll('[data-plearn]').forEach(b=>b.addEventListener('click',()=>{
     const id=Number(b.dataset.plearn);
-    if(state.learnedPhrases.includes(id))state.learnedPhrases=state.learnedPhrases.filter(x=>x!==id);
-    else{state.learnedPhrases.push(id);bumpToday();if(state.daily.phraseIds.includes(id)&&!state.daily.donePhrases.includes(id))state.daily.donePhrases.push(id);toast('🎉 已标记为已学');}
+    if(state.learnedPhrases.includes(id)){state.learnedPhrases=state.learnedPhrases.filter(x=>x!==id);unbumpToday('phrase:'+id);}
+    else{state.learnedPhrases.push(id);bumpToday('phrase:'+id);if(state.daily.phraseIds.includes(id)&&!state.daily.donePhrases.includes(id))state.daily.donePhrases.push(id);toast('🎉 已标记为已学');}
     save();renderPhrases(false);renderDaily();updateStats();
   }));
 }
@@ -265,7 +300,7 @@ function openDialogue(id){
   $('dialogue-detail').querySelectorAll('[data-say]').forEach(b=>b.addEventListener('click',()=>speak(b.dataset.say)));
   $('dialogue-done-btn').addEventListener('click',()=>{
     if(state.daily.dialogueId===id)state.daily.dialogueDone=true;
-    bumpToday();save();renderDaily();toast('🎉 对话跟读完成');
+    bumpToday('dialogue:'+id);save();renderDaily();toast('🎉 对话跟读完成');
   });
   $('dialogue-detail').scrollIntoView({behavior:'smooth'});
 }
@@ -280,7 +315,7 @@ function renderGrammar(){
   $('grammar-list').querySelectorAll('[data-say]').forEach(b=>b.addEventListener('click',()=>speak(b.dataset.say)));
   $('grammar-list').querySelectorAll('[data-gdone]').forEach(b=>b.addEventListener('click',()=>{
     if(state.daily.grammarId===Number(b.dataset.gdone))state.daily.grammarDone=true;
-    bumpToday();save();renderDaily();toast('🎉 语法学习完成');
+    bumpToday('grammar:'+b.dataset.gdone);save();renderDaily();toast('🎉 语法学习完成');
   }));
 }
 
@@ -313,6 +348,15 @@ $('install-btn').addEventListener('click',async()=>{
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   window.addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js').catch(()=>{}));
 }
+
+// 发音语速设置
+function renderSpeechRate(){
+  document.querySelectorAll('[data-rate]').forEach(b=>b.classList.toggle('active',Math.abs(Number(b.dataset.rate)-state.speechRate)<0.01));
+}
+document.querySelectorAll('[data-rate]').forEach(b=>b.addEventListener('click',()=>{
+  state.speechRate=Number(b.dataset.rate);save();renderSpeechRate();speak('Hello, let us practice English together.');
+}));
+renderSpeechRate();
 
 // 初始化
 renderCategoryPills();renderVocab();renderScenePills();renderPhrases();

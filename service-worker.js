@@ -1,9 +1,9 @@
-const CACHE = 'english-pocket-v2-v1';
+const CACHE = 'english-pocket-v2-v2';
 const ASSETS = [
   './', './index.html', './manifest.json',
-  './style.css', './app.js',
-  './vocab.js', './phrases.js', './dialogues.js', './grammar.js',
-  './icon-192.png', './icon-512.png'
+  './css/style.css', './js/app.js',
+  './data/vocab.js', './data/phrases.js', './data/dialogues.js', './data/grammar.js',
+  './assets/icons/icon-192.png', './assets/icons/icon-512.png'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
