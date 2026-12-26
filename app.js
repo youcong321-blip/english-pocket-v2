@@ -30,6 +30,7 @@ state.mastered=Array.isArray(state.mastered)?state.mastered:[];
 // 隐藏仅影响词库展示，不会删除掌握记录或单词数据。
 state.hiddenMasteredWords=Array.isArray(state.hiddenMasteredWords)?[...new Set(state.hiddenMasteredWords.filter(Number.isFinite))]:[];
 state.reviewWords=Array.isArray(state.reviewWords)?[...new Set(state.reviewWords.filter(Number.isFinite))]:[];
+state.readingCompleted=Array.isArray(state.readingCompleted)?[...new Set(state.readingCompleted.filter(Number.isFinite))]:[];
 state.reviewSchedule=isRecord(state.reviewSchedule)?state.reviewSchedule:{};
 Object.keys(state.reviewSchedule).forEach(id=>{
   const item=state.reviewSchedule[id];
@@ -545,6 +546,8 @@ function switchPhraseMode(mode){
   document.querySelectorAll('#page-phrases .mode-tab').forEach(x=>x.classList.toggle('active',x.dataset.pmode===mode));
   $('pmode-phrases').classList.toggle('hidden',mode!=='phrases');
   $('pmode-dialogues').classList.toggle('hidden',mode!=='dialogues');
+  $('pmode-reading').classList.toggle('hidden',mode!=='reading');
+  if(mode==='reading')renderReadingList();
 }
 document.querySelectorAll('#page-phrases .mode-tab').forEach(b=>b.addEventListener('click',()=>switchPhraseMode(b.dataset.pmode)));
 
@@ -568,6 +571,49 @@ function openDialogue(id){
   $('dialogue-detail').scrollIntoView({behavior:'smooth'});
 }
 
+// ---------- 语境阅读：在真实句子中理解和复习词汇 ----------
+let readingLevel='all',currentReadingId=null;
+function filteredReadings(){
+  return (window.READING_DATA||[]).filter(p=>readingLevel==='all'||p.level===readingLevel);
+}
+function renderReadingList(){
+  const list=filteredReadings();
+  $('reading-list').innerHTML=list.map(p=>{
+    const done=state.readingCompleted.includes(p.id);
+    return '<button class="reading-list-item" data-open-reading="'+p.id+'"><span class="reading-level">'+esc(p.level)+'</span><span class="reading-list-copy"><strong>'+esc(p.title)+'</strong><small>'+esc(p.topic)+' · '+p.minutes+' 分钟</small></span><span class="reading-done">'+(done?'✓':'›')+'</span></button>';
+  }).join('')||'<p class="muted center">该等级暂时没有阅读材料。</p>';
+  $('reading-list').querySelectorAll('[data-open-reading]').forEach(b=>b.addEventListener('click',()=>openReading(Number(b.dataset.openReading))));
+  document.querySelectorAll('[data-reading-level]').forEach(b=>b.classList.toggle('active',b.dataset.readingLevel===readingLevel));
+}
+document.querySelectorAll('[data-reading-level]').forEach(b=>b.addEventListener('click',()=>{
+  readingLevel=b.dataset.readingLevel;renderReadingList();$('reading-detail').innerHTML='';
+}));
+function openReading(id){
+  const p=(window.READING_DATA||[]).find(x=>x.id===id);if(!p)return;
+  currentReadingId=id;
+  const words=new Map(VOCAB.map(w=>[w.word.toLowerCase(),w]));
+  const html=p.en.replace(/\b([A-Za-z][A-Za-z'-]*)\b/g,(token)=>{
+    const w=words.get(token.toLowerCase());
+    return w?'<button class="reading-token'+(isMastered(w.id)?' known':'')+'" data-reading-word="'+w.id+'">'+esc(token)+'</button>':esc(token);
+  });
+  const done=state.readingCompleted.includes(id);
+  $('reading-detail').innerHTML='<article class="reading-article card"><div class="reading-article-meta">'+esc(p.level)+' · '+esc(p.topic)+' · '+p.minutes+' 分钟</div><h3>'+esc(p.title)+'</h3><div class="reading-english">'+html+'</div><div class="reading-translation"><strong>中文参考</strong><p>'+esc(p.zh)+'</p></div><div id="reading-word-detail" class="reading-word-detail hidden"></div><button id="reading-complete-btn" class="primary-btn">'+(done?'✓ 已完成阅读':'标记阅读完成')+'</button></article>';
+  $('reading-detail').querySelectorAll('[data-reading-word]').forEach(b=>b.addEventListener('click',()=>showReadingWord(Number(b.dataset.readingWord))));
+  $('reading-complete-btn').addEventListener('click',()=>{
+    if(!state.readingCompleted.includes(id)){state.readingCompleted.push(id);bumpToday('reading:'+id);save();toast('🎉 阅读完成，继续保持！');}
+    renderReadingList();$('reading-complete-btn').textContent='✓ 已完成阅读';
+    updateStats();
+  });
+  $('reading-detail').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function showReadingWord(id){
+  const w=VOCAB.find(x=>x.id===id);if(!w)return;
+  const target=$('reading-word-detail');
+  target.innerHTML='<div class="reading-word-head"><strong>'+esc(w.word)+'</strong><span>'+esc(w.phonetic)+'</span></div><p class="meaning">'+esc(w.meaning)+'</p><p class="example">'+esc(w.en)+'</p><p class="muted">'+esc(w.zh)+'</p><div class="card-actions"><button class="icon-btn" id="reading-word-speak">🔊 发音</button><button class="icon-btn" id="reading-word-review">↻ 加入智能复习</button></div>';
+  target.classList.remove('hidden');
+  $('reading-word-speak').addEventListener('click',()=>speak(w.word));
+  $('reading-word-review').addEventListener('click',()=>{window.EnglishPocketSRS.add(state,id);save();renderReviewSummary();toast('已加入智能复习队列');});
+}
 // ---------- 语法 ----------
 function renderGrammar(){
   $('grammar-list').innerHTML=GRAMMAR.map(g=>'<details class="grammar" data-grammar="'+g.id+'"><summary>'+esc(g.title)+'</summary>'
@@ -594,6 +640,7 @@ function updateStats(){
   $('stat-today').textContent=today;
   $('stat-checkins').textContent=state.checkins.length;
   $('stat-quiz-best').textContent=state.quizBest;
+  const readingStat=$('stat-reading');if(readingStat)readingStat.textContent=state.readingCompleted.length;
   const dueCount=window.EnglishPocketSRS?window.EnglishPocketSRS.queue(state).length:0;
   $('review-due-count').textContent=dueCount;
   $('content-counts').textContent='单词 '+VOCAB.length+' 个 · 口语 '+PHRASES.length+' 条 · 场景对话 '+DIALOGUES.length+' 组 · 语法点 '+GRAMMAR.length+' 个';
@@ -667,6 +714,6 @@ renderSpeechRate();
 
 // 初始化
 renderCategoryPills();renderVocab();renderScenePills();renderPhrases();
-renderDialogueList();renderGrammar();renderDaily();renderReviewSummary();updateStats();
+renderDialogueList();renderReadingList();renderGrammar();renderDaily();renderReviewSummary();updateStats();
 if(storageRecoveryNotice)toast(storageBackupSucceeded?'检测到损坏的学习记录，原数据已备份并初始化进度':'检测到损坏的学习记录，无法备份原数据，已初始化进度');
 else if(storageWriteWarning)toast('学习记录暂时无法保存，请检查手机存储空间或浏览器设置');
