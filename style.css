@@ -333,3 +333,38 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .home-review-card p{font-size:12px;margin:3px 0 0}
 .home-review-card .ghost-btn{flex:none;min-height:40px;padding:8px 12px;font-size:13px}
 .home-review-card button:disabled{opacity:.5}
+
+/* V3.0: personal context-based vocabulary lists */
+.custom-list-create{padding:17px}
+.custom-list-create h3{font-size:17px;margin-bottom:5px}
+.custom-list-create p{font-size:13px;margin-bottom:12px}
+.custom-list-card{display:flex;align-items:center;gap:11px;width:100%;padding:14px;margin:0 0 9px;border:1px solid var(--line);border-radius:16px;background:#fff;text-align:left;box-shadow:var(--shadow)}
+.custom-list-card.active{border-color:#8db2f4;background:#f7faff}
+.custom-list-icon{font-size:23px}
+.custom-list-copy{display:grid;gap:3px;flex:1;min-width:0}
+.custom-list-copy strong{font-size:15px}
+.custom-list-copy small{font-size:12px;color:var(--muted)}
+.custom-list-detail-card{padding:17px}
+.custom-list-detail-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.custom-list-detail-head h3{font-size:18px}
+.custom-list-detail-head p{font-size:12px;margin:3px 0 0}
+.custom-list-word{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
+.custom-list-word>div{display:grid;gap:3px}
+.custom-list-word strong{font-size:16px}
+.custom-list-word small{font-size:13px;color:var(--muted)}
+.custom-list-word button{flex:none}
+#custom-list-delete{margin-top:16px;min-height:42px}
+.wordlist-dialog{width:min(92vw,460px);max-height:85dvh;padding:0;border:0;border-radius:20px;box-shadow:0 20px 60px rgba(15,23,42,.25);color:var(--text)}
+.wordlist-dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
+.wordlist-dialog-inner{padding:18px;overflow:auto;max-height:85dvh}
+.wordlist-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wordlist-dialog-heading h3{font-size:18px}
+.wordlist-dialog-inner>p{font-size:13px;margin:8px 0 12px}
+.wordlist-option{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;margin:0 0 7px;text-align:left}
+.wordlist-option strong{font-size:14px}
+.wordlist-option small{font-size:11px;color:var(--muted)}
+.wordlist-dialog-create{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.wordlist-dialog-create label{display:block;font-size:12px;font-weight:700;margin:8px 0 5px}
+.wordlist-dialog-create input{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#fff}
+.wordlist-dialog-create .primary-btn{margin-top:12px}
+@media(max-width:380px){.custom-list-detail-head{align-items:flex-start;flex-direction:column}.custom-list-detail-head button{width:100%}}
