@@ -394,6 +394,38 @@ $('reset-btn').addEventListener('click',()=>{
   }
 });
 
+// 学习进度备份：导出 / 导入（进度只在本机，换手机或清数据前先导出）
+$('export-btn').addEventListener('click',()=>{
+  save();
+  const payload={app:'english-pocket-v2',version:1,exportedAt:new Date().toISOString(),state:state};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='english-pocket-backup-'+todayStr()+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  toast('✅ 备份文件已导出，请保存好');
+});
+$('import-btn').addEventListener('click',()=>$('import-file').click());
+$('import-file').addEventListener('change',e=>{
+  const file=e.target.files&&e.target.files[0];
+  e.target.value='';
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const data=JSON.parse(reader.result);
+      const s=data&&data.app==='english-pocket-v2'?data.state:data;
+      if(!s||typeof s!=='object'||!Array.isArray(s.mastered)||!Array.isArray(s.learnedPhrases))throw new Error('bad backup');
+      if(!confirm('导入会覆盖当前学习进度，确定继续吗？'))return;
+      localStorage.setItem(LS_KEY,JSON.stringify(s));
+      toast('✅ 备份已导入，正在刷新');
+      setTimeout(()=>location.reload(),600);
+    }catch(err){toast('⚠️ 这个文件不是有效的口袋本备份');}
+  };
+  reader.readAsText(file);
+});
+
 // PWA 安装提示
 let deferredInstall=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('install-btn').classList.remove('hidden');});
