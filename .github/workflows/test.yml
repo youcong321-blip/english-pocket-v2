@@ -1,0 +1,26 @@
+name: JavaScript regression tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run scheduler regression tests
+        run: npm test
+      - name: Check browser scripts parse
+        run: |
+          node --check app.js
+          node --check scheduler.js
+          node --check reading.js
+          node --check service-worker.js
