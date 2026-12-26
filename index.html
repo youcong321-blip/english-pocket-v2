@@ -160,6 +160,7 @@
       <div class="mode-tabs">
         <button class="mode-tab active" data-pmode="phrases">实用口语</button>
         <button class="mode-tab" data-pmode="dialogues">场景对话</button>
+        <button class="mode-tab" data-pmode="reading">语境阅读</button>
       </div>
       <div id="pmode-phrases">
         <div class="search-row"><input id="phrase-search" type="search" placeholder="搜索口语或中文…" autocomplete="off" aria-label="搜索口语或中文"><button id="phrase-clear" type="button" aria-label="清空口语搜索" title="清空搜索">✕</button></div>
@@ -171,6 +172,16 @@
       <div id="pmode-dialogues" class="hidden">
         <div id="dialogue-list"></div>
         <div id="dialogue-detail"></div>
+      </div>
+      <div id="pmode-reading" class="hidden">
+        <p class="muted">在短文中理解单词。点击蓝色词汇查看释义、例句并加入智能复习。</p>
+        <div class="reading-level-filter">
+          <button class="pill active" data-reading-level="all">全部等级</button>
+          <button class="pill" data-reading-level="A1">A1 入门</button>
+          <button class="pill" data-reading-level="A2">A2 初级</button>
+        </div>
+        <div id="reading-list"></div>
+        <div id="reading-detail"></div>
       </div>
     </section>
 
@@ -234,6 +245,7 @@
 <script src="phrases.js"></script>
 <script src="dialogues.js"></script>
 <script src="grammar.js"></script>
+<script src="reading.js"></script>
 <script src="scheduler.js"></script>
 <script src="app.js"></script>
 </body>
