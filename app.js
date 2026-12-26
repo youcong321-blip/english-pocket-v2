@@ -429,6 +429,7 @@ let reviewSessionIds=[],reviewIndex=0,reviewCurrentId=null;
 function renderReviewSummary(){
   const ids=window.EnglishPocketSRS.queue(state).filter(id=>VOCAB.some(w=>w.id===id));
   $('review-due-count').textContent=ids.length;
+  const historyCount=$('review-history-count');if(historyCount)historyCount.textContent=state.reviewLog.length;
   const homeCount=$('home-review-count');if(homeCount)homeCount.textContent=ids.length;
   const statDue=$('stat-review-due');if(statDue)statDue.textContent=ids.length;
   const homeButton=$('home-review-btn');if(homeButton)homeButton.disabled=!ids.length;
@@ -748,17 +749,24 @@ $('import-file').addEventListener('change',e=>{
   const file=e.target.files&&e.target.files[0];
   e.target.value='';
   if(!file)return;
+  if(file.size>5*1024*1024){toast('⚠️ 备份文件超过 5 MB，已取消导入');return;}
   const reader=new FileReader();
+  reader.onerror=()=>toast('⚠️ 无法读取备份文件，请重试');
   reader.onload=()=>{
     try{
       const data=JSON.parse(reader.result);
       const s=data&&data.app==='english-pocket-v2'?data.state:data;
-      if(!s||typeof s!=='object'||!Array.isArray(s.mastered)||!Array.isArray(s.learnedPhrases))throw new Error('bad backup');
-      if(!confirm('导入会覆盖当前学习进度，确定继续吗？'))return;
-      localStorage.setItem(LS_KEY,JSON.stringify(s));
+      if(!s||typeof s!=='object'||Array.isArray(s)
+        ||!Array.isArray(s.mastered)||!Array.isArray(s.learnedPhrases)
+        ||(s.reviewSchedule!==undefined&&!isRecord(s.reviewSchedule))
+        ||(s.reviewWords!==undefined&&!Array.isArray(s.reviewWords))
+        ||(s.reviewLog!==undefined&&!Array.isArray(s.reviewLog)))throw new Error('bad backup');
+      const serialized=JSON.stringify(s);
+      if(!confirm('导入会覆盖当前学习进度，确定继续吗？建议先导出当前备份。'))return;
+      localStorage.setItem(LS_KEY,serialized);
       toast('✅ 备份已导入，正在刷新');
       setTimeout(()=>location.reload(),600);
-    }catch(err){toast('⚠️ 这个文件不是有效的口袋本备份');}
+    }catch(err){toast('⚠️ 备份无效、格式不兼容或存储空间不足，当前进度未更改');}
   };
   reader.readAsText(file);
 });
