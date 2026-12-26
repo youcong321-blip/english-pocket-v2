@@ -72,7 +72,7 @@
   function history(state,limit=20){
     ensure(state);
     const n=Math.max(0,Math.min(MAX_REVIEW_LOG,Math.trunc(Number(limit)||20)));
-    return state.reviewLog.slice(-n).reverse();
+    return (n?state.reviewLog.slice(-n):[]).reverse();
   }
   window.EnglishPocketSRS={dateKey,queue,add,rate,history};
 })();
