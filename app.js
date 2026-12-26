@@ -427,6 +427,7 @@ function renderReviewSummary(){
   const ids=window.EnglishPocketSRS.queue(state).filter(id=>VOCAB.some(w=>w.id===id));
   $('review-due-count').textContent=ids.length;
   const homeCount=$('home-review-count');if(homeCount)homeCount.textContent=ids.length;
+  const statDue=$('stat-review-due');if(statDue)statDue.textContent=ids.length;
   const homeButton=$('home-review-btn');if(homeButton)homeButton.disabled=!ids.length;
   $('review-start-btn').disabled=!ids.length;
   $('review-start-btn').textContent=ids.length?'开始智能复习 ('+ids.length+')':'暂时没有待复习单词';
