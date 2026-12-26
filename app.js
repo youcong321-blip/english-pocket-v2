@@ -317,7 +317,10 @@ $('fc-review-btn').addEventListener('click',()=>{
   const l=fcList();if(!l.length)return;
   const w=l[((fcIndex%l.length)+l.length)%l.length];
   if(!state.reviewWords.includes(w.id))state.reviewWords.push(w.id);
-  save();toast('已加入待复习列表');fcIndex++;renderFlashcard();
+  save();toast('已加入待复习列表');
+  // 在待复习模式下标记后回到完整词库，避免单张待复习卡片循环出现。
+  if(flashcardReviewOnly)flashcardReviewOnly=false;
+  fcIndex++;renderFlashcard();
 });
 $('fc-review-filter').addEventListener('click',()=>{
   flashcardReviewOnly=!flashcardReviewOnly;fcIndex=0;renderFlashcard();
