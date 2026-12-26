@@ -330,7 +330,8 @@ function renderPhrases(reset=true){
   bindPhraseCards($('phrase-list'));
   $('phrase-more').style.display=list.length>phraseShown?'block':'none';
 }
-$('phrase-search').addEventListener('input',()=>renderPhrases());
+$('phrase-search').addEventListener('input',()=>{renderPhrases();$('phrase-clear').classList.toggle('hidden',!$('phrase-search').value);});
+$('phrase-clear').addEventListener('click',()=>{$('phrase-search').value='';$('phrase-clear').classList.add('hidden');renderPhrases();$('phrase-search').focus();});
 $('phrase-more').addEventListener('click',()=>{phraseShown+=60;renderPhrases(false);});
 
 function switchPhraseMode(mode){
