@@ -233,3 +233,11 @@ button:focus-visible,input:focus-visible,summary:focus-visible{
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+/* Interaction feedback and compact search controls */
+.search-row button{width:48px;flex:none;background:#fff;color:#64748b;font-size:15px}
+.search-row button:active,.ghost-btn:active,.icon-btn:active,.pill:active,.nav-btn:active{
+  transform:scale(.97);
+}
+.task-row:active,.quiz-opt:active{transform:scale(.99)}
+button:disabled{opacity:.55;cursor:not-allowed}
