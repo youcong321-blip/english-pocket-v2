@@ -241,3 +241,23 @@ button:focus-visible,input:focus-visible,summary:focus-visible{
 }
 .task-row:active,.quiz-opt:active{transform:scale(.99)}
 button:disabled{opacity:.55;cursor:not-allowed}
+
+/* Reversible hiding for mastered vocabulary */
+.word-filter-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.word-filter-bar .toggle-row{margin:0;padding:8px 0;flex:1}
+.word-filter-bar .ghost-btn{margin:0;min-height:38px;padding:7px 12px;font-size:13px;white-space:nowrap}
+.filter-hint{font-size:12px;margin:0 2px 12px;line-height:1.5}
+.word-card .card-actions{flex-wrap:wrap}
+.word-card .card-actions .icon-btn{min-width:0}
+.word-card .card-actions .hide-word{background:#f7f9fc;color:#64748b}
+.word-card .card-actions .restore-word{background:#edf4ff;border-color:#c9dcff;color:#245bc7}
+#flashcard{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.flashcard-inner{will-change:transform}
+.fc-review-btn{width:100%;margin:10px 0 2px;border-style:dashed;color:#52627a}
+#fc-master-btn{margin-top:8px}
+@media(max-width:390px){
+ .word-filter-bar{align-items:flex-start}
+ .word-filter-bar .toggle-row{flex-basis:100%}
+ .word-card .card-actions .icon-btn{flex:1 1 42%}
+ .fc-review-btn{font-size:14px}
+}
