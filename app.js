@@ -30,6 +30,7 @@ state.mastered=Array.isArray(state.mastered)?state.mastered:[];
 // 隐藏仅影响词库展示，不会删除掌握记录或单词数据。
 state.hiddenMasteredWords=Array.isArray(state.hiddenMasteredWords)?[...new Set(state.hiddenMasteredWords.filter(Number.isFinite))]:[];
 state.reviewWords=Array.isArray(state.reviewWords)?[...new Set(state.reviewWords.filter(Number.isFinite))]:[];
+state.reviewLog=Array.isArray(state.reviewLog)?state.reviewLog.filter(x=>isRecord(x)&&Number.isFinite(Number(x.wordId))&&Number.isFinite(Number(x.rating))&&typeof x.reviewedAt==='string').slice(-5000):[];
 state.readingCompleted=Array.isArray(state.readingCompleted)?[...new Set(state.readingCompleted.filter(Number.isFinite))]:[];
 state.customLists=Array.isArray(state.customLists)?state.customLists.filter(x=>isRecord(x)&&typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.wordIds)).map(x=>({id:x.id,name:x.name.slice(0,40),context:typeof x.context==='string'?x.context.slice(0,80):'',wordIds:[...new Set(x.wordIds.filter(id=>VOCAB.some(w=>w.id===id)))],createdAt:x.createdAt||null})):[];
 state.reviewSchedule=isRecord(state.reviewSchedule)?state.reviewSchedule:{};
