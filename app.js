@@ -30,6 +30,11 @@ state.mastered=Array.isArray(state.mastered)?state.mastered:[];
 // 隐藏仅影响词库展示，不会删除掌握记录或单词数据。
 state.hiddenMasteredWords=Array.isArray(state.hiddenMasteredWords)?[...new Set(state.hiddenMasteredWords.filter(Number.isFinite))]:[];
 state.reviewWords=Array.isArray(state.reviewWords)?[...new Set(state.reviewWords.filter(Number.isFinite))]:[];
+state.reviewSchedule=isRecord(state.reviewSchedule)?state.reviewSchedule:{};
+Object.keys(state.reviewSchedule).forEach(id=>{
+  const item=state.reviewSchedule[id];
+  if(!isRecord(item)||!Number.isFinite(Number(item.interval))||!Number.isFinite(Number(item.ease))||!Number.isFinite(Number(item.reps))||typeof item.due!=='string')delete state.reviewSchedule[id];
+});
 state.learnedPhrases=Array.isArray(state.learnedPhrases)?state.learnedPhrases:[];
 state.checkins=Array.isArray(state.checkins)?state.checkins:[];
 state.quizStreak=Number.isFinite(state.quizStreak)?Math.max(0,state.quizStreak):0;
@@ -210,11 +215,15 @@ function wordCardHTML(w,showListActions=false){
     +'<div class="meaning">'+esc(w.meaning)+'</div>'
     +'<p class="example">'+esc(w.en)+'</p><p class="example muted">'+esc(w.zh)+'</p>'
     +'<div class="card-actions"><button class="icon-btn" data-speak="'+esc(w.word)+'">🔊 发音</button>'
+    +'<button class="icon-btn" data-review="'+w.id+'">↻ 加入智能复习</button>'
     +'<button class="icon-btn'+(m?' mastered':'')+'" data-master="'+w.id+'">'+(m?'★ 已掌握':'☆ 未掌握 · 标记掌握')+'</button>'
     +(showListActions&&m?'<button class="icon-btn '+(hidden?'restore-word':'hide-word')+'" '+(hidden?'data-restore-master':'data-hide-master')+'="'+w.id+'">'+(hidden?'↩ 恢复显示':'⊖ 从词库隐藏')+'</button>':'')
     +'</div></div>';
 }
 function bindWordCards(root){
+  root.querySelectorAll('[data-review]').forEach(b=>b.addEventListener('click',()=>{
+    const id=Number(b.dataset.review);window.EnglishPocketSRS.add(state,id);save();renderReviewSummary();toast('已加入智能复习队列');
+  }));
   root.querySelectorAll('[data-speak]').forEach(b=>b.addEventListener('click',()=>speak(b.dataset.speak)));
   root.querySelectorAll('[data-master]').forEach(b=>b.addEventListener('click',()=>toggleMaster(Number(b.dataset.master))));
   root.querySelectorAll('[data-hide-master]').forEach(b=>b.addEventListener('click',()=>{
@@ -259,9 +268,10 @@ $('vocab-more').addEventListener('click',()=>{vocabShown+=60;renderVocab(false);
 // 单词子模式
 document.querySelectorAll('#page-words .mode-tab').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('#page-words .mode-tab').forEach(x=>x.classList.toggle('active',x===b));
-  ['list','flashcard','quiz'].forEach(m=>$('mode-'+m).classList.toggle('hidden',m!==b.dataset.mode));
+  ['list','flashcard','quiz','review'].forEach(m=>$('mode-'+m).classList.toggle('hidden',m!==b.dataset.mode));
   if(b.dataset.mode==='flashcard')renderFlashcard();
   if(b.dataset.mode==='quiz')newQuiz();
+  if(b.dataset.mode==='review')renderReviewSummary();
 }));
 
 // ---------- 闪卡 ----------
@@ -340,6 +350,54 @@ $('fc-master-btn').addEventListener('click',()=>{
   if(!isMastered(w.id)){toggleMaster(w.id);fcIndex++;renderFlashcard();}
   else toggleMaster(w.id);
 });
+
+// ---------- 智能复习：离线间隔重复（SM-2 风格） ----------
+let reviewSessionIds=[],reviewIndex=0,reviewCurrentId=null;
+function renderReviewSummary(){
+  const ids=window.EnglishPocketSRS.queue(state).filter(id=>VOCAB.some(w=>w.id===id));
+  $('review-due-count').textContent=ids.length;
+  $('review-start-btn').disabled=!ids.length;
+  $('review-start-btn').textContent=ids.length?'开始智能复习 ('+ids.length+')':'暂时没有待复习单词';
+  $('review-session').classList.add('hidden');
+  $('review-empty').classList.toggle('hidden',ids.length>0);
+  return ids;
+}
+function renderReviewCard(){
+  const ids=reviewSessionIds;
+  if(reviewIndex>=ids.length){
+    $('review-session').classList.add('hidden');
+    $('review-empty').classList.remove('hidden');
+    renderReviewSummary();updateStats();return;
+  }
+  const id=ids[reviewIndex],w=VOCAB.find(x=>x.id===id);
+  if(!w){reviewSessionIds.splice(reviewIndex,1);renderReviewCard();return;}
+  reviewCurrentId=id;
+  $('review-session').classList.remove('hidden');$('review-empty').classList.add('hidden');
+  $('review-counter').textContent=(reviewIndex+1)+' / '+ids.length;
+  $('review-category').textContent=CATEGORY_NAMES[w.category]||w.category;
+  $('review-word').textContent=w.word;$('review-phonetic').textContent=w.phonetic+' · '+w.pos;
+  $('review-meaning').textContent=w.meaning;$('review-example-en').textContent=w.en;$('review-example-zh').textContent=w.zh;
+  $('review-answer').classList.add('hidden');$('review-ratings').classList.add('hidden');$('review-show-answer').classList.remove('hidden');
+}
+$('review-start-btn').addEventListener('click',()=>{
+  reviewSessionIds=renderReviewSummary();reviewIndex=0;
+  if(reviewSessionIds.length)renderReviewCard();
+});
+$('review-show-answer').addEventListener('click',()=>{
+  $('review-answer').classList.remove('hidden');$('review-ratings').classList.remove('hidden');$('review-show-answer').classList.add('hidden');
+});
+$('review-speak').addEventListener('click',()=>{
+  const w=VOCAB.find(x=>x.id===reviewCurrentId);if(w)speak(w.word);
+});
+document.querySelectorAll('[data-rating]').forEach(b=>b.addEventListener('click',()=>{
+  if(reviewCurrentId===null)return;
+  const id=reviewCurrentId;
+  window.EnglishPocketSRS.rate(state,id,Number(b.dataset.rating));
+  bumpToday('srs:'+id);save();
+  reviewSessionIds.splice(reviewIndex,1);
+  reviewCurrentId=null;
+  renderReviewCard();renderReviewSummary();updateStats();
+}));
 
 // ---------- 测验 ----------
 let quizAnswer=null,quizLocked=false;
@@ -467,6 +525,8 @@ function updateStats(){
   $('stat-today').textContent=today;
   $('stat-checkins').textContent=state.checkins.length;
   $('stat-quiz-best').textContent=state.quizBest;
+  const dueCount=window.EnglishPocketSRS?window.EnglishPocketSRS.queue(state).length:0;
+  $('review-due-count').textContent=dueCount;
   $('content-counts').textContent='单词 '+VOCAB.length+' 个 · 口语 '+PHRASES.length+' 条 · 场景对话 '+DIALOGUES.length+' 组 · 语法点 '+GRAMMAR.length+' 个';
 }
 $('reset-btn').addEventListener('click',()=>{
@@ -538,6 +598,6 @@ renderSpeechRate();
 
 // 初始化
 renderCategoryPills();renderVocab();renderScenePills();renderPhrases();
-renderDialogueList();renderGrammar();renderDaily();updateStats();
+renderDialogueList();renderGrammar();renderDaily();renderReviewSummary();updateStats();
 if(storageRecoveryNotice)toast(storageBackupSucceeded?'检测到损坏的学习记录，原数据已备份并初始化进度':'检测到损坏的学习记录，无法备份原数据，已初始化进度');
 else if(storageWriteWarning)toast('学习记录暂时无法保存，请检查手机存储空间或浏览器设置');
