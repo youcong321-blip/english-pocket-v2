@@ -287,3 +287,17 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .review-rating-grid .rating-easy{background:#eaf8f0;border-color:#bce7ce;color:#18764d}
 .review-method-note{font-size:11px;line-height:1.6;text-align:center;margin:16px 8px}
 @media(hover:hover){.review-rating-grid button:hover{filter:brightness(.98);transform:translateY(-1px)}}
+
+/* V3.0: configurable active-recall exercises */
+.quiz-type-label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:12px 2px 6px}
+.quiz-type-select,.quiz-answer-input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:13px;background:#fff;padding:10px 13px;color:var(--text);margin-bottom:12px}
+.quiz-prompt{font-size:19px;text-align:center;margin:16px 4px;line-height:1.65}
+.quiz-answer-input{text-align:center;font-size:18px;letter-spacing:.02em}
+#quiz-check-answer{margin-top:2px}
+.matching-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.matching-grid>div{display:grid;gap:8px;align-content:start}
+.matching-grid button{min-height:56px;padding:9px 7px;border:1px solid var(--line);border-radius:13px;background:#fff;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.matching-grid button.selected{border-color:#6e9df0;background:#edf4ff;color:#245bc7}
+.matching-grid button.correct{border-color:#8bd2aa;background:#eaf8f0;color:#18764d}
+.matching-grid button.wrong{border-color:#e8a19a;background:#fff0ee;color:#a94438}
+.matching-grid button:disabled{opacity:1}
