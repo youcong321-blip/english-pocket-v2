@@ -367,9 +367,11 @@ function openWordlistDialog(wordId){
   else toast('当前浏览器不支持词单弹窗，请更新浏览器');
 }
 function renderWordlistDialogOptions(){
-  $('wordlist-dialog-options').innerHTML=state.customLists.map(list=>
-    '<button class="wordlist-option" data-select-wordlist="'+esc(list.id)+'"><strong>'+esc(list.name)+'</strong><small>'+list.wordIds.length+' 个单词'+(list.context?' · '+esc(list.context):'')+'</small></button>'
-  ).join('')||'<p class="muted center">还没有词单，请在下方创建。</p>';
+  $('wordlist-dialog-options').innerHTML=pendingWordForList===null
+    ?'<p class="muted center">创建词单后，可回到词库把单词加入其中。</p>'
+    :state.customLists.map(list=>
+      '<button class="wordlist-option" data-select-wordlist="'+esc(list.id)+'"><strong>'+esc(list.name)+'</strong><small>'+list.wordIds.length+' 个单词'+(list.context?' · '+esc(list.context):'')+'</small></button>'
+    ).join('')||'<p class="muted center">还没有词单，请在下方创建。</p>';
   $('wordlist-dialog-options').querySelectorAll('[data-select-wordlist]').forEach(b=>b.addEventListener('click',()=>{
     if(pendingWordForList===null)return;
     addWordToCustomList(b.dataset.selectWordlist,pendingWordForList);
