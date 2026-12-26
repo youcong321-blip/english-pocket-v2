@@ -357,6 +357,8 @@ let reviewSessionIds=[],reviewIndex=0,reviewCurrentId=null;
 function renderReviewSummary(){
   const ids=window.EnglishPocketSRS.queue(state).filter(id=>VOCAB.some(w=>w.id===id));
   $('review-due-count').textContent=ids.length;
+  const homeCount=$('home-review-count');if(homeCount)homeCount.textContent=ids.length;
+  const homeButton=$('home-review-btn');if(homeButton)homeButton.disabled=!ids.length;
   $('review-start-btn').disabled=!ids.length;
   $('review-start-btn').textContent=ids.length?'开始智能复习 ('+ids.length+')':'暂时没有待复习单词';
   $('review-empty').classList.toggle('hidden',ids.length>0);
@@ -382,6 +384,9 @@ function renderReviewCard(){
 $('review-start-btn').addEventListener('click',()=>{
   reviewSessionIds=renderReviewSummary();reviewIndex=0;
   if(reviewSessionIds.length)renderReviewCard();
+});
+$('home-review-btn').addEventListener('click',()=>{
+  switchPage('words');document.querySelector('[data-mode="review"]').click();
 });
 $('review-show-answer').addEventListener('click',()=>{
   $('review-answer').classList.remove('hidden');$('review-ratings').classList.remove('hidden');$('review-show-answer').classList.add('hidden');
@@ -641,9 +646,11 @@ function updateStats(){
   $('stat-checkins').textContent=state.checkins.length;
   $('stat-quiz-best').textContent=state.quizBest;
   const readingStat=$('stat-reading');if(readingStat)readingStat.textContent=state.readingCompleted.length;
-  const dueCount=window.EnglishPocketSRS?window.EnglishPocketSRS.queue(state).length:0;
+  const dueCount=window.EnglishPocketSRS?window.EnglishPocketSRS.queue(state).filter(id=>VOCAB.some(w=>w.id===id)).length:0;
   $('review-due-count').textContent=dueCount;
-  $('content-counts').textContent='单词 '+VOCAB.length+' 个 · 口语 '+PHRASES.length+' 条 · 场景对话 '+DIALOGUES.length+' 组 · 语法点 '+GRAMMAR.length+' 个';
+  const reviewStat=$('stat-review-due');if(reviewStat)reviewStat.textContent=dueCount;
+  const homeCount=$('home-review-count');if(homeCount)homeCount.textContent=dueCount;
+  $('content-counts').textContent='单词 '+VOCAB.length+' 个 · 口语 '+PHRASES.length+' 条 · 场景对话 '+DIALOGUES.length+' 组 · 语法点 '+GRAMMAR.length+' 个 · 阅读 '+(window.READING_DATA||[]).length+' 篇';
 }
 $('reset-btn').addEventListener('click',()=>{
   if(confirm('确定要重置全部学习进度吗？此操作不可恢复。')){
