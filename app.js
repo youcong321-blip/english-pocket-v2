@@ -29,6 +29,7 @@ const isRecord=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
 state.mastered=Array.isArray(state.mastered)?state.mastered:[];
 // 隐藏仅影响词库展示，不会删除掌握记录或单词数据。
 state.hiddenMasteredWords=Array.isArray(state.hiddenMasteredWords)?[...new Set(state.hiddenMasteredWords.filter(Number.isFinite))]:[];
+state.reviewWords=Array.isArray(state.reviewWords)?[...new Set(state.reviewWords.filter(Number.isFinite))]:[];
 state.learnedPhrases=Array.isArray(state.learnedPhrases)?state.learnedPhrases:[];
 state.checkins=Array.isArray(state.checkins)?state.checkins:[];
 state.quizStreak=Number.isFinite(state.quizStreak)?Math.max(0,state.quizStreak):0;
@@ -133,6 +134,7 @@ function toggleMaster(id){
   if(isMastered(id)){
     state.mastered=state.mastered.filter(x=>x!==id);
     state.hiddenMasteredWords=state.hiddenMasteredWords.filter(x=>x!==id);
+    state.reviewWords=state.reviewWords.filter(x=>x!==id);
     state.daily.doneWords=state.daily.doneWords.filter(x=>x!==id);
     unbumpToday('word:'+id);toast('已取消掌握标记');
   }else{
@@ -263,11 +265,13 @@ document.querySelectorAll('#page-words .mode-tab').forEach(b=>b.addEventListener
 }));
 
 // ---------- 闪卡 ----------
-let fcIndex=0;
-function fcList(){return filteredVocab();}
+let fcIndex=0, flashcardReviewOnly=false;
+function fcList(){const list=filteredVocab();return flashcardReviewOnly?list.filter(w=>state.reviewWords.includes(w.id)):list;}
 function resetFlashcards(){fcIndex=0;}
 function renderFlashcard(){
   const list=fcList();
+  $('fc-review-filter').textContent=flashcardReviewOnly?'显示全部单词':'只复习待复习 ('+state.reviewWords.length+')';
+  $('fc-review-filter').classList.toggle('active',flashcardReviewOnly);
   if(!list.length){
     $('fc-counter').textContent='当前筛选下没有可复习的单词';
     $('fc-word').textContent='没有单词';
@@ -309,7 +313,15 @@ $('flashcard').addEventListener('touchend',e=>{
 },{passive:true});
 $('fc-next').addEventListener('click',()=>{fcIndex++;renderFlashcard();});
 $('fc-prev').addEventListener('click',()=>{fcIndex--;renderFlashcard();});
-$('fc-review-btn').addEventListener('click',()=>{fcIndex++;renderFlashcard();});
+$('fc-review-btn').addEventListener('click',()=>{
+  const l=fcList();if(!l.length)return;
+  const w=l[((fcIndex%l.length)+l.length)%l.length];
+  if(!state.reviewWords.includes(w.id))state.reviewWords.push(w.id);
+  save();toast('已加入待复习列表');fcIndex++;renderFlashcard();
+});
+$('fc-review-filter').addEventListener('click',()=>{
+  flashcardReviewOnly=!flashcardReviewOnly;fcIndex=0;renderFlashcard();
+});
 document.addEventListener('keydown',e=>{
   if($('mode-flashcard').classList.contains('hidden'))return;
   if(e.key==='ArrowRight'){e.preventDefault();fcIndex++;renderFlashcard();}
