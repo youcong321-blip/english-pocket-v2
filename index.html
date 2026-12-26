@@ -57,6 +57,7 @@
         <button class="mode-tab" data-mode="flashcard">闪卡</button>
         <button class="mode-tab" data-mode="quiz">随堂测验</button>
         <button class="mode-tab" data-mode="review">智能复习</button>
+        <button class="mode-tab" data-mode="lists">我的词单</button>
       </div>
 
       <div id="mode-list">
@@ -120,6 +121,16 @@
         <p id="quiz-feedback" class="center"></p>
         <button id="quiz-next-btn" class="primary-btn hidden">下一题</button>
       </div>
+      <div id="mode-lists" class="hidden">
+        <div class="custom-list-create card">
+          <h3>建立自己的主题词单</h3>
+          <p class="muted">把在书籍、文章、工作或旅行中遇到的单词整理到不同语境里。</p>
+          <button id="create-wordlist-btn" class="primary-btn">＋ 创建新词单</button>
+        </div>
+        <div id="custom-list-collection"></div>
+        <div id="custom-list-detail"></div>
+      </div>
+
       <div id="mode-review" class="hidden">
         <div class="review-summary card">
           <div class="review-summary-number"><strong id="review-due-count">0</strong><span>张今日待复习</span></div>
@@ -238,6 +249,20 @@
     </section>
   </main>
 
+  <dialog id="wordlist-dialog" class="wordlist-dialog">
+    <div class="wordlist-dialog-inner">
+      <div class="wordlist-dialog-heading"><h3>添加到我的词单</h3><button id="wordlist-dialog-close" class="ghost-btn small" type="button">关闭</button></div>
+      <p class="muted">选择已有词单，或创建一个新的主题词单。</p>
+      <div id="wordlist-dialog-options"></div>
+      <div class="wordlist-dialog-create">
+        <label for="wordlist-name">新词单名称</label>
+        <input id="wordlist-name" type="text" maxlength="40" placeholder="例如：工作英语 / 旅行词汇">
+        <label for="wordlist-context">学习场景（可选）</label>
+        <input id="wordlist-context" type="text" maxlength="80" placeholder="例如：会议、机场、阅读某本书">
+        <button id="wordlist-create-save" class="primary-btn" type="button">创建并添加当前单词</button>
+      </div>
+    </div>
+  </dialog>
   <nav class="bottom-nav">
     <button class="nav-btn active" data-page="home"><span>🏠</span>首页</button>
     <button class="nav-btn" data-page="words"><span>🔤</span>单词</button>
