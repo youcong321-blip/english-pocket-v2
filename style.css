@@ -264,3 +264,111 @@ button:disabled{opacity:.55;cursor:not-allowed}
 
 .fc-filter-btn{display:block;margin:0 auto 10px;min-height:40px;padding:8px 15px;font-size:13px}
 .fc-filter-btn.active{background:#edf4ff;border-color:#bcd2fb;color:#245bc7;font-weight:700}
+
+/* V3.0: spaced repetition workspace */
+.review-summary{padding:20px}
+.review-summary-number{display:flex;align-items:baseline;gap:9px;color:#245bc7}
+.review-summary-number strong{font-size:38px;line-height:1;font-variant-numeric:tabular-nums}
+.review-summary-number span{font-weight:700}
+.review-summary .primary-btn{margin-top:8px}
+.review-session-top{display:flex;justify-content:space-between;align-items:center;margin:14px 4px 8px;color:var(--muted);font-size:13px}
+.review-card{min-height:270px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px}
+.review-card .fc-word{margin:14px 0 2px}
+.review-card h3{font-size:22px;color:#1e4fae;margin:14px 0 8px}
+.review-card .example{width:100%;text-align:left}
+#review-show-answer{margin-top:4px}
+.review-ratings{margin-top:15px}
+.review-rating-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.review-rating-grid button{border:1px solid var(--line);background:#fff;border-radius:15px;padding:13px 8px;font-weight:750;min-height:65px;color:var(--text)}
+.review-rating-grid small{display:block;font-size:11px;font-weight:450;color:var(--muted);margin-top:2px}
+.review-rating-grid .rating-again{background:#fff3f1;border-color:#f4c8c2;color:#a94438}
+.review-rating-grid .rating-hard{background:#fff8e8;border-color:#f2dfad;color:#946515}
+.review-rating-grid .rating-good{background:#edf5ff;border-color:#c7dcff;color:#285fc5}
+.review-rating-grid .rating-easy{background:#eaf8f0;border-color:#bce7ce;color:#18764d}
+.review-method-note{font-size:11px;line-height:1.6;text-align:center;margin:16px 8px}
+@media(hover:hover){.review-rating-grid button:hover{filter:brightness(.98);transform:translateY(-1px)}}
+
+/* V3.0: configurable active-recall exercises */
+.quiz-type-label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:12px 2px 6px}
+.quiz-type-select,.quiz-answer-input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:13px;background:#fff;padding:10px 13px;color:var(--text);margin-bottom:12px}
+.quiz-prompt{font-size:19px;text-align:center;margin:16px 4px;line-height:1.65}
+.quiz-answer-input{text-align:center;font-size:18px;letter-spacing:.02em}
+#quiz-check-answer{margin-top:2px}
+.matching-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.matching-grid>div{display:grid;gap:8px;align-content:start}
+.matching-grid button{min-height:56px;padding:9px 7px;border:1px solid var(--line);border-radius:13px;background:#fff;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.matching-grid button.selected{border-color:#6e9df0;background:#edf4ff;color:#245bc7}
+.matching-grid button.correct{border-color:#8bd2aa;background:#eaf8f0;color:#18764d}
+.matching-grid button.wrong{border-color:#e8a19a;background:#fff0ee;color:#a94438}
+.matching-grid button:disabled{opacity:1}
+
+/* V3.0: graded contextual reading */
+.reading-level-filter{display:flex;gap:7px;overflow-x:auto;padding:2px 0 12px}
+.reading-level-filter .pill{white-space:nowrap}
+.reading-list-item{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:14px 13px;margin:0 0 9px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:var(--shadow);min-height:68px}
+.reading-level{flex:none;border-radius:9px;background:#edf4ff;color:#285fc5;font-size:11px;font-weight:800;padding:6px 8px}
+.reading-list-copy{display:grid;gap:3px;min-width:0;flex:1}
+.reading-list-copy strong{font-size:15px}
+.reading-list-copy small{font-size:12px;color:var(--muted)}
+.reading-done{font-size:20px;color:var(--green);font-weight:800}
+.reading-article{padding:18px}
+.reading-article-meta{font-size:12px;color:var(--muted);font-weight:700}
+.reading-article h3{font-size:21px;margin:7px 0 14px}
+.reading-english{font-size:17px;line-height:2.05;color:#26364f}
+.reading-token{display:inline;border:0;border-radius:5px;padding:0 2px;background:#eaf2ff;color:#2057bd;font:inherit;font-weight:650;line-height:1.7}
+.reading-token.known{background:#e8f7ef;color:#17734b}
+.reading-translation{margin:17px 0 12px;padding:13px;border-radius:13px;background:#f6f8fc;color:#5d6a7f;font-size:14px}
+.reading-translation strong{color:#334155}
+.reading-translation p{margin:6px 0 0;line-height:1.7}
+.reading-word-detail{padding:14px;margin:12px 0;border:1px solid #d9e5fa;border-radius:14px;background:#f8fbff}
+.reading-word-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.reading-word-head strong{font-size:22px;color:#2057bd}
+.reading-word-head span{font-size:13px;color:var(--muted)}
+.reading-word-detail .card-actions{margin-top:10px}
+.reading-article #reading-complete-btn{margin-top:8px}
+@media(hover:hover){.reading-list-item:hover{border-color:#bfd0eb}.reading-token:hover{background:#dceaff}}
+
+.home-review-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;margin:14px 0}
+.home-review-card strong{font-size:15px}
+.home-review-card p{font-size:12px;margin:3px 0 0}
+.home-review-card .ghost-btn{flex:none;min-height:40px;padding:8px 12px;font-size:13px}
+.home-review-card button:disabled{opacity:.5}
+
+/* V3.0: personal context-based vocabulary lists */
+.custom-list-create{padding:17px}
+.custom-list-create h3{font-size:17px;margin-bottom:5px}
+.custom-list-create p{font-size:13px;margin-bottom:12px}
+.custom-list-card{display:flex;align-items:center;gap:11px;width:100%;padding:14px;margin:0 0 9px;border:1px solid var(--line);border-radius:16px;background:#fff;text-align:left;box-shadow:var(--shadow)}
+.custom-list-card.active{border-color:#8db2f4;background:#f7faff}
+.custom-list-icon{font-size:23px}
+.custom-list-copy{display:grid;gap:3px;flex:1;min-width:0}
+.custom-list-copy strong{font-size:15px}
+.custom-list-copy small{font-size:12px;color:var(--muted)}
+.custom-list-detail-card{padding:17px}
+.custom-list-detail-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.custom-list-detail-head h3{font-size:18px}
+.custom-list-detail-head p{font-size:12px;margin:3px 0 0}
+.custom-list-word{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
+.custom-list-word>div{display:grid;gap:3px}
+.custom-list-word strong{font-size:16px}
+.custom-list-word small{font-size:13px;color:var(--muted)}
+.custom-list-word button{flex:none}
+#custom-list-delete{margin-top:16px;min-height:42px}
+.wordlist-dialog{width:min(92vw,460px);max-height:85dvh;padding:0;border:0;border-radius:20px;box-shadow:0 20px 60px rgba(15,23,42,.25);color:var(--text)}
+.wordlist-dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
+.wordlist-dialog-inner{padding:18px;overflow:auto;max-height:85dvh}
+.wordlist-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wordlist-dialog-heading h3{font-size:18px}
+.wordlist-dialog-inner>p{font-size:13px;margin:8px 0 12px}
+.wordlist-option{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;margin:0 0 7px;text-align:left}
+.wordlist-option strong{font-size:14px}
+.wordlist-option small{font-size:11px;color:var(--muted)}
+.wordlist-dialog-create{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.wordlist-dialog-create label{display:block;font-size:12px;font-weight:700;margin:8px 0 5px}
+.wordlist-dialog-create input{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#fff}
+.wordlist-dialog-create .primary-btn{margin-top:12px}
+@media(max-width:380px){.custom-list-detail-head{align-items:flex-start;flex-direction:column}.custom-list-detail-head button{width:100%}}
+
+#page-words>.mode-tabs{overflow-x:auto;justify-content:flex-start;scrollbar-width:none}
+#page-words>.mode-tabs::-webkit-scrollbar{display:none}
+#page-words>.mode-tabs .mode-tab{flex:0 0 auto;min-width:max-content;padding-left:13px;padding-right:13px}

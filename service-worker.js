@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'english-pocket-v2-';
-const CACHE = 'english-pocket-v2-v5';
+const CACHE = 'english-pocket-v2-v7';
 const ASSETS = [
   './', './index.html', './manifest.json',
-  './style.css', './app.js',
-  './vocab.js', './phrases.js', './dialogues.js', './grammar.js',
+  './style.css', './scheduler.js', './app.js',
+  './vocab.js', './phrases.js', './dialogues.js', './grammar.js', './reading.js',
   './icon-192.png', './icon-512.png'
 ];
 self.addEventListener('install', e => {

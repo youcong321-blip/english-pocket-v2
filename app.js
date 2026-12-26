@@ -30,6 +30,13 @@ state.mastered=Array.isArray(state.mastered)?state.mastered:[];
 // 隐藏仅影响词库展示，不会删除掌握记录或单词数据。
 state.hiddenMasteredWords=Array.isArray(state.hiddenMasteredWords)?[...new Set(state.hiddenMasteredWords.filter(Number.isFinite))]:[];
 state.reviewWords=Array.isArray(state.reviewWords)?[...new Set(state.reviewWords.filter(Number.isFinite))]:[];
+state.readingCompleted=Array.isArray(state.readingCompleted)?[...new Set(state.readingCompleted.filter(Number.isFinite))]:[];
+state.customLists=Array.isArray(state.customLists)?state.customLists.filter(x=>isRecord(x)&&typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.wordIds)).map(x=>({id:x.id,name:x.name.slice(0,40),context:typeof x.context==='string'?x.context.slice(0,80):'',wordIds:[...new Set(x.wordIds.filter(id=>VOCAB.some(w=>w.id===id)))],createdAt:x.createdAt||null})):[];
+state.reviewSchedule=isRecord(state.reviewSchedule)?state.reviewSchedule:{};
+Object.keys(state.reviewSchedule).forEach(id=>{
+  const item=state.reviewSchedule[id];
+  if(!isRecord(item)||!Number.isFinite(Number(item.interval))||!Number.isFinite(Number(item.ease))||!Number.isFinite(Number(item.reps))||typeof item.due!=='string')delete state.reviewSchedule[id];
+});
 state.learnedPhrases=Array.isArray(state.learnedPhrases)?state.learnedPhrases:[];
 state.checkins=Array.isArray(state.checkins)?state.checkins:[];
 state.quizStreak=Number.isFinite(state.quizStreak)?Math.max(0,state.quizStreak):0;
@@ -210,11 +217,17 @@ function wordCardHTML(w,showListActions=false){
     +'<div class="meaning">'+esc(w.meaning)+'</div>'
     +'<p class="example">'+esc(w.en)+'</p><p class="example muted">'+esc(w.zh)+'</p>'
     +'<div class="card-actions"><button class="icon-btn" data-speak="'+esc(w.word)+'">🔊 发音</button>'
+    +'<button class="icon-btn" data-review="'+w.id+'">↻ 加入智能复习</button>'
+    +'<button class="icon-btn" data-add-list="'+w.id+'">＋ 加入我的词单</button>'
     +'<button class="icon-btn'+(m?' mastered':'')+'" data-master="'+w.id+'">'+(m?'★ 已掌握':'☆ 未掌握 · 标记掌握')+'</button>'
     +(showListActions&&m?'<button class="icon-btn '+(hidden?'restore-word':'hide-word')+'" '+(hidden?'data-restore-master':'data-hide-master')+'="'+w.id+'">'+(hidden?'↩ 恢复显示':'⊖ 从词库隐藏')+'</button>':'')
     +'</div></div>';
 }
 function bindWordCards(root){
+  root.querySelectorAll('[data-add-list]').forEach(b=>b.addEventListener('click',()=>openWordlistDialog(Number(b.dataset.addList))));
+  root.querySelectorAll('[data-review]').forEach(b=>b.addEventListener('click',()=>{
+    const id=Number(b.dataset.review);window.EnglishPocketSRS.add(state,id);save();renderReviewSummary();toast('已加入智能复习队列');
+  }));
   root.querySelectorAll('[data-speak]').forEach(b=>b.addEventListener('click',()=>speak(b.dataset.speak)));
   root.querySelectorAll('[data-master]').forEach(b=>b.addEventListener('click',()=>toggleMaster(Number(b.dataset.master))));
   root.querySelectorAll('[data-hide-master]').forEach(b=>b.addEventListener('click',()=>{
@@ -259,9 +272,11 @@ $('vocab-more').addEventListener('click',()=>{vocabShown+=60;renderVocab(false);
 // 单词子模式
 document.querySelectorAll('#page-words .mode-tab').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('#page-words .mode-tab').forEach(x=>x.classList.toggle('active',x===b));
-  ['list','flashcard','quiz'].forEach(m=>$('mode-'+m).classList.toggle('hidden',m!==b.dataset.mode));
+  ['list','flashcard','quiz','review','lists'].forEach(m=>$('mode-'+m).classList.toggle('hidden',m!==b.dataset.mode));
   if(b.dataset.mode==='flashcard')renderFlashcard();
   if(b.dataset.mode==='quiz')newQuiz();
+  if(b.dataset.mode==='review')renderReviewSummary();
+  if(b.dataset.mode==='lists')renderCustomLists();
 }));
 
 // ---------- 闪卡 ----------
@@ -341,29 +356,219 @@ $('fc-master-btn').addEventListener('click',()=>{
   else toggleMaster(w.id);
 });
 
+// ---------- 自定义主题词单：按真实场景整理词汇 ----------
+let pendingWordForList=null,activeCustomListId=null;
+function openWordlistDialog(wordId){
+  pendingWordForList=Number.isFinite(wordId)?wordId:null;
+  $('wordlist-name').value='';$('wordlist-context').value='';
+  renderWordlistDialogOptions();
+  const dialog=$('wordlist-dialog');
+  if(typeof dialog.showModal==='function')dialog.showModal();
+  else toast('当前浏览器不支持词单弹窗，请更新浏览器');
+}
+function renderWordlistDialogOptions(){
+  $('wordlist-dialog-options').innerHTML=pendingWordForList===null
+    ?'<p class="muted center">创建词单后，可回到词库把单词加入其中。</p>'
+    :state.customLists.map(list=>
+      '<button class="wordlist-option" data-select-wordlist="'+esc(list.id)+'"><strong>'+esc(list.name)+'</strong><small>'+list.wordIds.length+' 个单词'+(list.context?' · '+esc(list.context):'')+'</small></button>'
+    ).join('')||'<p class="muted center">还没有词单，请在下方创建。</p>';
+  $('wordlist-dialog-options').querySelectorAll('[data-select-wordlist]').forEach(b=>b.addEventListener('click',()=>{
+    if(pendingWordForList===null)return;
+    addWordToCustomList(b.dataset.selectWordlist,pendingWordForList);
+    $('wordlist-dialog').close();
+  }));
+}
+function addWordToCustomList(listId,wordId){
+  const list=state.customLists.find(x=>x.id===listId);if(!list)return;
+  if(!list.wordIds.includes(wordId)){list.wordIds.push(wordId);save();toast('已加入「'+list.name+'」');}
+  else toast('这个单词已经在词单里了');
+  renderCustomLists();
+}
+$('create-wordlist-btn').addEventListener('click',()=>openWordlistDialog(null));
+$('wordlist-dialog-close').addEventListener('click',()=>$('wordlist-dialog').close());
+$('wordlist-create-save').addEventListener('click',()=>{
+  const name=$('wordlist-name').value.trim(),context=$('wordlist-context').value.trim();
+  if(!name){toast('请先填写词单名称');$('wordlist-name').focus();return;}
+  const id='list-'+Date.now();
+  const list={id,name:name.slice(0,40),context:context.slice(0,80),wordIds:[],createdAt:new Date().toISOString()};
+  state.customLists.push(list);
+  if(pendingWordForList!==null)list.wordIds.push(pendingWordForList);
+  save();$('wordlist-dialog').close();renderCustomLists();
+  if(pendingWordForList!==null)toast('已创建词单并添加当前单词');else toast('词单创建成功');
+  activeCustomListId=id;renderCustomLists();
+});
+function renderCustomLists(){
+  $('custom-list-collection').innerHTML=state.customLists.map(list=>
+    '<button class="custom-list-card'+(activeCustomListId===list.id?' active':'')+'" data-open-custom-list="'+esc(list.id)+'"><span class="custom-list-icon">📚</span><span class="custom-list-copy"><strong>'+esc(list.name)+'</strong><small>'+esc(list.context||'自定义词汇集合')+' · '+list.wordIds.length+' 个词</small></span><span>›</span></button>'
+  ).join('')||'<div class="card center"><p class="muted">还没有自己的词单。可以按工作、旅行、阅读或生活场景创建主题词单。</p></div>';
+  $('custom-list-collection').querySelectorAll('[data-open-custom-list]').forEach(b=>b.addEventListener('click',()=>showCustomList(b.dataset.openCustomList)));
+  if(activeCustomListId&&state.customLists.some(x=>x.id===activeCustomListId))showCustomList(activeCustomListId);
+  else $('custom-list-detail').innerHTML='';
+}
+function showCustomList(id){
+  const list=state.customLists.find(x=>x.id===id);if(!list)return;
+  activeCustomListId=id;
+  const words=list.wordIds.map(id=>VOCAB.find(w=>w.id===id)).filter(Boolean);
+  $('custom-list-detail').innerHTML='<div class="card custom-list-detail-card"><div class="custom-list-detail-head"><div><h3>'+esc(list.name)+'</h3><p class="muted">'+esc(list.context||'自定义主题词单')+' · '+words.length+' 个单词</p></div><button id="custom-list-review" class="ghost-btn small">↻ 复习本词单</button></div>'
+    +(words.map(w=>'<div class="custom-list-word"><div><strong>'+esc(w.word)+'</strong><small>'+esc(w.meaning)+'</small></div><button class="ghost-btn small" data-remove-custom-word="'+w.id+'">移除</button></div>').join('')||'<p class="muted center">词单还是空的。回到词库，把相关单词加入这里。</p>')
+    +'<button id="custom-list-delete" class="danger-btn">删除这个词单</button></div>';
+  $('custom-list-detail').querySelectorAll('[data-remove-custom-word]').forEach(b=>b.addEventListener('click',()=>{
+    list.wordIds=list.wordIds.filter(x=>x!==Number(b.dataset.removeCustomWord));save();showCustomList(id);renderCustomLists();
+  }));
+  $('custom-list-review').addEventListener('click',()=>{
+    words.forEach(w=>window.EnglishPocketSRS.add(state,w.id));save();renderReviewSummary();toast('已将 '+words.length+' 个单词加入智能复习');
+  });
+  $('custom-list-delete').addEventListener('click',()=>{
+    if(!confirm('删除词单「'+list.name+'」？不会删除原始词汇或学习记录。'))return;
+    state.customLists=state.customLists.filter(x=>x.id!==id);activeCustomListId=null;save();renderCustomLists();toast('词单已删除');
+  });
+}
+// ---------- 智能复习：离线间隔重复（SM-2 风格） ----------
+let reviewSessionIds=[],reviewIndex=0,reviewCurrentId=null;
+function renderReviewSummary(){
+  const ids=window.EnglishPocketSRS.queue(state).filter(id=>VOCAB.some(w=>w.id===id));
+  $('review-due-count').textContent=ids.length;
+  const homeCount=$('home-review-count');if(homeCount)homeCount.textContent=ids.length;
+  const statDue=$('stat-review-due');if(statDue)statDue.textContent=ids.length;
+  const homeButton=$('home-review-btn');if(homeButton)homeButton.disabled=!ids.length;
+  $('review-start-btn').disabled=!ids.length;
+  $('review-start-btn').textContent=ids.length?'开始智能复习 ('+ids.length+')':'暂时没有待复习单词';
+  $('review-empty').classList.toggle('hidden',ids.length>0);
+  return ids;
+}
+function renderReviewCard(){
+  const ids=reviewSessionIds;
+  if(reviewIndex>=ids.length){
+    $('review-session').classList.add('hidden');
+    $('review-empty').classList.remove('hidden');
+    renderReviewSummary();updateStats();return;
+  }
+  const id=ids[reviewIndex],w=VOCAB.find(x=>x.id===id);
+  if(!w){reviewSessionIds.splice(reviewIndex,1);renderReviewCard();return;}
+  reviewCurrentId=id;
+  $('review-session').classList.remove('hidden');$('review-empty').classList.add('hidden');
+  $('review-counter').textContent=(reviewIndex+1)+' / '+ids.length;
+  $('review-category').textContent=CATEGORY_NAMES[w.category]||w.category;
+  $('review-word').textContent=w.word;$('review-phonetic').textContent=w.phonetic+' · '+w.pos;
+  $('review-meaning').textContent=w.meaning;$('review-example-en').textContent=w.en;$('review-example-zh').textContent=w.zh;
+  $('review-answer').classList.add('hidden');$('review-ratings').classList.add('hidden');$('review-show-answer').classList.remove('hidden');
+}
+$('review-start-btn').addEventListener('click',()=>{
+  reviewSessionIds=renderReviewSummary();reviewIndex=0;
+  if(reviewSessionIds.length)renderReviewCard();
+});
+$('home-review-btn').addEventListener('click',()=>{
+  switchPage('words');document.querySelector('[data-mode="review"]').click();
+});
+$('review-show-answer').addEventListener('click',()=>{
+  $('review-answer').classList.remove('hidden');$('review-ratings').classList.remove('hidden');$('review-show-answer').classList.add('hidden');
+});
+$('review-speak').addEventListener('click',()=>{
+  const w=VOCAB.find(x=>x.id===reviewCurrentId);if(w)speak(w.word);
+});
+document.querySelectorAll('[data-rating]').forEach(b=>b.addEventListener('click',()=>{
+  if(reviewCurrentId===null)return;
+  const id=reviewCurrentId;
+  window.EnglishPocketSRS.rate(state,id,Number(b.dataset.rating));
+  bumpToday('srs:'+id);save();
+  reviewSessionIds.splice(reviewIndex,1);
+  reviewCurrentId=null;
+  renderReviewCard();renderReviewSummary();updateStats();
+}));
+
 // ---------- 测验 ----------
 let quizAnswer=null,quizLocked=false;
+function quizSample(count,excludeId=null){
+  const pool=VOCAB.filter(w=>w.id!==excludeId);
+  const out=[];
+  while(out.length<Math.min(count,pool.length)){
+    const w=pool[Math.floor(Math.random()*pool.length)];
+    if(!out.some(x=>x.id===w.id))out.push(w);
+  }
+  return out;
+}
+function finishQuiz(ok,detail=''){
+  quizLocked=true;
+  if(ok){
+    state.quizStreak++;state.quizBest=Math.max(state.quizBest,state.quizStreak);
+    $('quiz-feedback').textContent='✅ 回答正确！'+detail;
+    if(quizAnswer)bumpToday('quiz-word:'+quizAnswer.id);
+  }else{
+    state.quizStreak=0;
+    $('quiz-feedback').textContent='❌ '+(detail||('正确答案：'+(quizAnswer?quizAnswer.word:'')));
+  }
+  save();$('quiz-streak').textContent=state.quizStreak;$('quiz-best').textContent=state.quizBest;
+  $('quiz-next-btn').classList.remove('hidden');updateStats();
+}
 function newQuiz(){
   if(VOCAB.length<4)return;
   quizLocked=false;$('quiz-feedback').textContent='';$('quiz-next-btn').classList.add('hidden');
+  const type=$('quiz-type').value||'choice';
   quizAnswer=VOCAB[Math.floor(Math.random()*VOCAB.length)];
-  const opts=new Set([quizAnswer]);
-  while(opts.size<4)opts.add(VOCAB[Math.floor(Math.random()*VOCAB.length)]);
-  const arr=[...opts].sort(()=>Math.random()-0.5);
   $('quiz-word').textContent=quizAnswer.word;$('quiz-phonetic').textContent=quizAnswer.phonetic;
+  $('quiz-word').parentElement.classList.remove('hidden');
+  $('quiz-options').innerHTML='';
+  if(type==='choice'){
+    const opts=[quizAnswer,...quizSample(3,quizAnswer.id)].sort(()=>Math.random()-0.5);
+    $('quiz-options').innerHTML=opts.map(w=>'<button class="quiz-opt" data-id="'+w.id+'">'+esc(w.meaning)+'</button>').join('');
+    $('quiz-options').querySelectorAll('.quiz-opt').forEach(b=>b.addEventListener('click',()=>{
+      if(quizLocked)return;
+      const ok=Number(b.dataset.id)===quizAnswer.id;
+      b.classList.add(ok?'correct':'wrong');
+      if(!ok){const correct=$('quiz-options').querySelector('[data-id="'+quizAnswer.id+'"]');if(correct)correct.classList.add('correct');}
+      finishQuiz(ok,'正确释义：'+quizAnswer.meaning);
+    }));
+  }else if(type==='meaning'||type==='sentence'){
+    $('quiz-word').parentElement.classList.add('hidden');
+    const prompt=type==='meaning'?'<p class="meaning quiz-prompt">'+esc(quizAnswer.meaning)+'</p>':
+      '<p class="example quiz-prompt">'+esc(quizAnswer.en.replace(new RegExp(quizAnswer.word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'),'________'))+'</p>';
+    $('quiz-options').innerHTML=prompt+'<input id="quiz-answer-input" class="quiz-answer-input" type="text" autocomplete="off" autocapitalize="none" placeholder="输入英文单词"><button id="quiz-check-answer" class="primary-btn">提交答案</button>';
+    const check=()=>{
+      if(quizLocked)return;
+      const value=$('quiz-answer-input').value.trim().toLowerCase().replace(/[^a-z'-]/g,'');
+      const expected=quizAnswer.word.toLowerCase().replace(/[^a-z'-]/g,'');
+      finishQuiz(value===expected,'正确答案：'+quizAnswer.word);
+    };
+    $('quiz-check-answer').addEventListener('click',check);
+    $('quiz-answer-input').addEventListener('keydown',e=>{if(e.key==='Enter')check();});
+    $('quiz-answer-input').focus();
+  }else if(type==='truefalse'){
+    const isTrue=Math.random()<0.5;
+    const candidate=isTrue?quizAnswer:quizSample(1,quizAnswer.id)[0];
+    $('quiz-options').innerHTML='<p class="meaning quiz-prompt">'+esc(candidate.meaning)+'</p><div class="btn-row"><button class="quiz-opt" data-truth="true">正确</button><button class="quiz-opt" data-truth="false">不正确</button></div>';
+    $('quiz-options').querySelectorAll('[data-truth]').forEach(b=>b.addEventListener('click',()=>{
+      if(quizLocked)return;
+      const ok=(b.dataset.truth==='true')===isTrue;
+      b.classList.add(ok?'correct':'wrong');finishQuiz(ok,'该单词的正确释义：'+quizAnswer.meaning);
+    }));
+  }else if(type==='matching'){
+    const words=[quizAnswer,...quizSample(3,quizAnswer.id)];
+    const meanings=[...words].sort(()=>Math.random()-0.5);
+    let selected=null;const matched=new Set();
+    $('quiz-word').parentElement.classList.add('hidden');
+    $('quiz-options').innerHTML='<p class="muted center">先选左侧单词，再选择右侧对应的中文释义。</p><div class="matching-grid"><div>'+words.map(w=>'<button class="match-word" data-id="'+w.id+'">'+esc(w.word)+'</button>').join('')+'</div><div>'+meanings.map(w=>'<button class="match-meaning" data-id="'+w.id+'">'+esc(w.meaning)+'</button>').join('')+'</div></div>';
+    $('quiz-options').querySelectorAll('.match-word').forEach(b=>b.addEventListener('click',()=>{
+      if(quizLocked||matched.has(Number(b.dataset.id)))return;
+      selected=Number(b.dataset.id);
+      $('quiz-options').querySelectorAll('.match-word').forEach(x=>x.classList.toggle('selected',x===b));
+    }));
+    $('quiz-options').querySelectorAll('.match-meaning').forEach(b=>b.addEventListener('click',()=>{
+      if(quizLocked||selected===null||matched.has(Number(b.dataset.id)))return;
+      const wordBtn=$('quiz-options').querySelector('.match-word[data-id="'+selected+'"]');
+      if(selected===Number(b.dataset.id)){
+        matched.add(selected);wordBtn.classList.add('correct');b.classList.add('correct');
+        wordBtn.disabled=true;b.disabled=true;selected=null;
+        if(matched.size===words.length)finishQuiz(true,'四组全部配对成功');
+      }else{
+        b.classList.add('wrong');if(wordBtn)wordBtn.classList.add('wrong');
+        selected=null;$('quiz-options').querySelectorAll('.match-word').forEach(x=>x.classList.remove('selected'));
+        setTimeout(()=>{b.classList.remove('wrong');if(wordBtn)wordBtn.classList.remove('wrong');},500);
+      }
+    }));
+  }
   $('quiz-streak').textContent=state.quizStreak;$('quiz-best').textContent=state.quizBest;
-  $('quiz-options').innerHTML=arr.map(w=>'<button class="quiz-opt" data-id="'+w.id+'">'+esc(w.meaning)+'</button>').join('');
-  $('quiz-options').querySelectorAll('.quiz-opt').forEach(b=>b.addEventListener('click',()=>{
-    if(quizLocked)return;quizLocked=true;
-    const ok=Number(b.dataset.id)===quizAnswer.id;
-    b.classList.add(ok?'correct':'wrong');
-    if(!ok)$('quiz-options').querySelector('[data-id="'+quizAnswer.id+'"]').classList.add('correct');
-    if(ok){state.quizStreak++;state.quizBest=Math.max(state.quizBest,state.quizStreak);$('quiz-feedback').textContent='✅ 回答正确！';bumpToday('quiz-word:'+quizAnswer.id);}
-    else{state.quizStreak=0;$('quiz-feedback').textContent='❌ 正确答案：'+quizAnswer.meaning;}
-    save();$('quiz-streak').textContent=state.quizStreak;$('quiz-best').textContent=state.quizBest;
-    $('quiz-next-btn').classList.remove('hidden');updateStats();
-  }));
 }
+$('quiz-type').addEventListener('change',newQuiz);
 $('quiz-next-btn').addEventListener('click',newQuiz);
 $('quiz-speak').addEventListener('click',()=>{if(quizAnswer)speak(quizAnswer.word);});
 
@@ -418,6 +623,8 @@ function switchPhraseMode(mode){
   document.querySelectorAll('#page-phrases .mode-tab').forEach(x=>x.classList.toggle('active',x.dataset.pmode===mode));
   $('pmode-phrases').classList.toggle('hidden',mode!=='phrases');
   $('pmode-dialogues').classList.toggle('hidden',mode!=='dialogues');
+  $('pmode-reading').classList.toggle('hidden',mode!=='reading');
+  if(mode==='reading')renderReadingList();
 }
 document.querySelectorAll('#page-phrases .mode-tab').forEach(b=>b.addEventListener('click',()=>switchPhraseMode(b.dataset.pmode)));
 
@@ -441,6 +648,49 @@ function openDialogue(id){
   $('dialogue-detail').scrollIntoView({behavior:'smooth'});
 }
 
+// ---------- 语境阅读：在真实句子中理解和复习词汇 ----------
+let readingLevel='all',currentReadingId=null;
+function filteredReadings(){
+  return (window.READING_DATA||[]).filter(p=>readingLevel==='all'||p.level===readingLevel);
+}
+function renderReadingList(){
+  const list=filteredReadings();
+  $('reading-list').innerHTML=list.map(p=>{
+    const done=state.readingCompleted.includes(p.id);
+    return '<button class="reading-list-item" data-open-reading="'+p.id+'"><span class="reading-level">'+esc(p.level)+'</span><span class="reading-list-copy"><strong>'+esc(p.title)+'</strong><small>'+esc(p.topic)+' · '+p.minutes+' 分钟</small></span><span class="reading-done">'+(done?'✓':'›')+'</span></button>';
+  }).join('')||'<p class="muted center">该等级暂时没有阅读材料。</p>';
+  $('reading-list').querySelectorAll('[data-open-reading]').forEach(b=>b.addEventListener('click',()=>openReading(Number(b.dataset.openReading))));
+  document.querySelectorAll('[data-reading-level]').forEach(b=>b.classList.toggle('active',b.dataset.readingLevel===readingLevel));
+}
+document.querySelectorAll('[data-reading-level]').forEach(b=>b.addEventListener('click',()=>{
+  readingLevel=b.dataset.readingLevel;renderReadingList();$('reading-detail').innerHTML='';
+}));
+function openReading(id){
+  const p=(window.READING_DATA||[]).find(x=>x.id===id);if(!p)return;
+  currentReadingId=id;
+  const words=new Map(VOCAB.map(w=>[w.word.toLowerCase(),w]));
+  const html=p.en.replace(/\b([A-Za-z][A-Za-z'-]*)\b/g,(token)=>{
+    const w=words.get(token.toLowerCase());
+    return w?'<button class="reading-token'+(isMastered(w.id)?' known':'')+'" data-reading-word="'+w.id+'">'+esc(token)+'</button>':esc(token);
+  });
+  const done=state.readingCompleted.includes(id);
+  $('reading-detail').innerHTML='<article class="reading-article card"><div class="reading-article-meta">'+esc(p.level)+' · '+esc(p.topic)+' · '+p.minutes+' 分钟</div><h3>'+esc(p.title)+'</h3><div class="reading-english">'+html+'</div><div class="reading-translation"><strong>中文参考</strong><p>'+esc(p.zh)+'</p></div><div id="reading-word-detail" class="reading-word-detail hidden"></div><button id="reading-complete-btn" class="primary-btn">'+(done?'✓ 已完成阅读':'标记阅读完成')+'</button></article>';
+  $('reading-detail').querySelectorAll('[data-reading-word]').forEach(b=>b.addEventListener('click',()=>showReadingWord(Number(b.dataset.readingWord))));
+  $('reading-complete-btn').addEventListener('click',()=>{
+    if(!state.readingCompleted.includes(id)){state.readingCompleted.push(id);bumpToday('reading:'+id);save();toast('🎉 阅读完成，继续保持！');}
+    renderReadingList();$('reading-complete-btn').textContent='✓ 已完成阅读';
+    updateStats();
+  });
+  $('reading-detail').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function showReadingWord(id){
+  const w=VOCAB.find(x=>x.id===id);if(!w)return;
+  const target=$('reading-word-detail');
+  target.innerHTML='<div class="reading-word-head"><strong>'+esc(w.word)+'</strong><span>'+esc(w.phonetic)+'</span></div><p class="meaning">'+esc(w.meaning)+'</p><p class="example">'+esc(w.en)+'</p><p class="muted">'+esc(w.zh)+'</p><div class="card-actions"><button class="icon-btn" id="reading-word-speak">🔊 发音</button><button class="icon-btn" id="reading-word-review">↻ 加入智能复习</button></div>';
+  target.classList.remove('hidden');
+  $('reading-word-speak').addEventListener('click',()=>speak(w.word));
+  $('reading-word-review').addEventListener('click',()=>{window.EnglishPocketSRS.add(state,id);save();renderReviewSummary();toast('已加入智能复习队列');});
+}
 // ---------- 语法 ----------
 function renderGrammar(){
   $('grammar-list').innerHTML=GRAMMAR.map(g=>'<details class="grammar" data-grammar="'+g.id+'"><summary>'+esc(g.title)+'</summary>'
@@ -467,7 +717,12 @@ function updateStats(){
   $('stat-today').textContent=today;
   $('stat-checkins').textContent=state.checkins.length;
   $('stat-quiz-best').textContent=state.quizBest;
-  $('content-counts').textContent='单词 '+VOCAB.length+' 个 · 口语 '+PHRASES.length+' 条 · 场景对话 '+DIALOGUES.length+' 组 · 语法点 '+GRAMMAR.length+' 个';
+  const readingStat=$('stat-reading');if(readingStat)readingStat.textContent=state.readingCompleted.length;
+  const dueCount=window.EnglishPocketSRS?window.EnglishPocketSRS.queue(state).filter(id=>VOCAB.some(w=>w.id===id)).length:0;
+  $('review-due-count').textContent=dueCount;
+  const reviewStat=$('stat-review-due');if(reviewStat)reviewStat.textContent=dueCount;
+  const homeCount=$('home-review-count');if(homeCount)homeCount.textContent=dueCount;
+  $('content-counts').textContent='单词 '+VOCAB.length+' 个 · 口语 '+PHRASES.length+' 条 · 场景对话 '+DIALOGUES.length+' 组 · 语法点 '+GRAMMAR.length+' 个 · 阅读 '+(window.READING_DATA||[]).length+' 篇 · 自建词单 '+state.customLists.length+' 个';
 }
 $('reset-btn').addEventListener('click',()=>{
   if(confirm('确定要重置全部学习进度吗？此操作不可恢复。')){
@@ -538,6 +793,6 @@ renderSpeechRate();
 
 // 初始化
 renderCategoryPills();renderVocab();renderScenePills();renderPhrases();
-renderDialogueList();renderGrammar();renderDaily();updateStats();
+renderDialogueList();renderReadingList();renderGrammar();renderDaily();renderReviewSummary();updateStats();
 if(storageRecoveryNotice)toast(storageBackupSucceeded?'检测到损坏的学习记录，原数据已备份并初始化进度':'检测到损坏的学习记录，无法备份原数据，已初始化进度');
 else if(storageWriteWarning)toast('学习记录暂时无法保存，请检查手机存储空间或浏览器设置');

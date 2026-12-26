@@ -34,6 +34,10 @@
       </div>
       <h3 class="section-title">今日任务（Beginner）</h3>
       <div id="daily-tasks"></div>
+      <div class="home-review-card card">
+        <div><strong>📚 智能复习</strong><p class="muted"><span id="home-review-count">0</span> 个单词等待巩固</p></div>
+        <button id="home-review-btn" class="ghost-btn">去复习 →</button>
+      </div>
       <button id="checkin-btn" class="primary-btn">✅ 今日打卡</button>
       <div class="stats-grid">
         <div class="stat"><strong id="stat-streak">0</strong><span>连续天数</span></div>
@@ -52,6 +56,8 @@
         <button class="mode-tab active" data-mode="list">词库</button>
         <button class="mode-tab" data-mode="flashcard">闪卡</button>
         <button class="mode-tab" data-mode="quiz">随堂测验</button>
+        <button class="mode-tab" data-mode="review">智能复习</button>
+        <button class="mode-tab" data-mode="lists">我的词单</button>
       </div>
 
       <div id="mode-list">
@@ -97,6 +103,14 @@
       </div>
 
       <div id="mode-quiz" class="hidden">
+        <label class="quiz-type-label" for="quiz-type">练习方式</label>
+        <select id="quiz-type" class="quiz-type-select">
+          <option value="choice">单词选择</option>
+          <option value="meaning">看释义拼单词</option>
+          <option value="sentence">句子填空</option>
+          <option value="truefalse">判断对错</option>
+          <option value="matching">单词配对</option>
+        </select>
         <p class="center">连续答对：<strong id="quiz-streak">0</strong> · 最佳：<strong id="quiz-best">0</strong></p>
         <div class="card center">
           <div id="quiz-word" class="fc-word"></div>
@@ -107,6 +121,53 @@
         <p id="quiz-feedback" class="center"></p>
         <button id="quiz-next-btn" class="primary-btn hidden">下一题</button>
       </div>
+      <div id="mode-lists" class="hidden">
+        <div class="custom-list-create card">
+          <h3>建立自己的主题词单</h3>
+          <p class="muted">把在书籍、文章、工作或旅行中遇到的单词整理到不同语境里。</p>
+          <button id="create-wordlist-btn" class="primary-btn">＋ 创建新词单</button>
+        </div>
+        <div id="custom-list-collection"></div>
+        <div id="custom-list-detail"></div>
+      </div>
+
+      <div id="mode-review" class="hidden">
+        <div class="review-summary card">
+          <div class="review-summary-number"><strong id="review-due-count">0</strong><span>张今日待复习</span></div>
+          <p class="muted">根据每次回忆难度自动安排下次复习时间。每天花几分钟，逐步把短期记忆变成长期记忆。</p>
+          <button id="review-start-btn" class="primary-btn">开始智能复习</button>
+        </div>
+        <div id="review-session" class="hidden">
+          <div class="review-session-top"><span id="review-counter">0 / 0</span><span id="review-due-label">间隔重复</span></div>
+          <div class="review-card card">
+            <span id="review-category" class="chip"></span>
+            <div id="review-word" class="fc-word"></div>
+            <p id="review-phonetic" class="muted"></p>
+            <button id="review-speak" class="ghost-btn small">🔊 听发音</button>
+            <div id="review-answer" class="hidden">
+              <h3 id="review-meaning"></h3>
+              <p id="review-example-en" class="example"></p>
+              <p id="review-example-zh" class="muted"></p>
+            </div>
+          </div>
+          <button id="review-show-answer" class="primary-btn">显示答案</button>
+          <div id="review-ratings" class="review-ratings hidden">
+            <p class="center muted">这次回忆有多轻松？</p>
+            <div class="review-rating-grid">
+              <button class="rating-again" data-rating="0">忘记了<small>明天再练</small></button>
+              <button class="rating-hard" data-rating="1">很困难<small>缩短间隔</small></button>
+              <button class="rating-good" data-rating="2">想起来了<small>正常间隔</small></button>
+              <button class="rating-easy" data-rating="3">很轻松<small>延长间隔</small></button>
+            </div>
+          </div>
+        </div>
+        <div id="review-empty" class="card center hidden">
+          <h3>🎉 今天的复习完成了</h3>
+          <p class="muted">没有到期的单词。明天再来巩固记忆吧。</p>
+        </div>
+        <p class="muted review-method-note">调度方式：SM-2 风格间隔重复。复习记录保存在本机，可随学习进度一起备份和导入。</p>
+      </div>
+
     </section>
 
     <!-- 口语 -->
@@ -114,6 +175,7 @@
       <div class="mode-tabs">
         <button class="mode-tab active" data-pmode="phrases">实用口语</button>
         <button class="mode-tab" data-pmode="dialogues">场景对话</button>
+        <button class="mode-tab" data-pmode="reading">语境阅读</button>
       </div>
       <div id="pmode-phrases">
         <div class="search-row"><input id="phrase-search" type="search" placeholder="搜索口语或中文…" autocomplete="off" aria-label="搜索口语或中文"><button id="phrase-clear" type="button" aria-label="清空口语搜索" title="清空搜索">✕</button></div>
@@ -125,6 +187,16 @@
       <div id="pmode-dialogues" class="hidden">
         <div id="dialogue-list"></div>
         <div id="dialogue-detail"></div>
+      </div>
+      <div id="pmode-reading" class="hidden">
+        <p class="muted">在短文中理解单词。点击蓝色词汇查看释义、例句并加入智能复习。</p>
+        <div class="reading-level-filter">
+          <button class="pill active" data-reading-level="all">全部等级</button>
+          <button class="pill" data-reading-level="A1">A1 入门</button>
+          <button class="pill" data-reading-level="A2">A2 初级</button>
+        </div>
+        <div id="reading-list"></div>
+        <div id="reading-detail"></div>
       </div>
     </section>
 
@@ -143,6 +215,8 @@
         <div class="stat"><strong id="stat-checkins">0</strong><span>累计打卡天</span></div>
         <div class="stat"><strong id="stat-streak-me">0</strong><span>连续天数</span></div>
         <div class="stat"><strong id="stat-quiz-best">0</strong><span>测验最佳连对</span></div>
+        <div class="stat"><strong id="stat-reading">0</strong><span>完成阅读</span></div>
+        <div class="stat"><strong id="stat-review-due">0</strong><span>待复习单词</span></div>
       </div>
       <div class="card">
         <h3>📱 安装到手机主屏幕</h3>
@@ -175,6 +249,20 @@
     </section>
   </main>
 
+  <dialog id="wordlist-dialog" class="wordlist-dialog">
+    <div class="wordlist-dialog-inner">
+      <div class="wordlist-dialog-heading"><h3>添加到我的词单</h3><button id="wordlist-dialog-close" class="ghost-btn small" type="button">关闭</button></div>
+      <p class="muted">选择已有词单，或创建一个新的主题词单。</p>
+      <div id="wordlist-dialog-options"></div>
+      <div class="wordlist-dialog-create">
+        <label for="wordlist-name">新词单名称</label>
+        <input id="wordlist-name" type="text" maxlength="40" placeholder="例如：工作英语 / 旅行词汇">
+        <label for="wordlist-context">学习场景（可选）</label>
+        <input id="wordlist-context" type="text" maxlength="80" placeholder="例如：会议、机场、阅读某本书">
+        <button id="wordlist-create-save" class="primary-btn" type="button">创建并添加当前单词</button>
+      </div>
+    </div>
+  </dialog>
   <nav class="bottom-nav">
     <button class="nav-btn active" data-page="home"><span>🏠</span>首页</button>
     <button class="nav-btn" data-page="words"><span>🔤</span>单词</button>
@@ -188,6 +276,8 @@
 <script src="phrases.js"></script>
 <script src="dialogues.js"></script>
 <script src="grammar.js"></script>
+<script src="reading.js"></script>
+<script src="scheduler.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
