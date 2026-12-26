@@ -98,6 +98,14 @@
       </div>
 
       <div id="mode-quiz" class="hidden">
+        <label class="quiz-type-label" for="quiz-type">练习方式</label>
+        <select id="quiz-type" class="quiz-type-select">
+          <option value="choice">单词选择</option>
+          <option value="meaning">看释义拼单词</option>
+          <option value="sentence">句子填空</option>
+          <option value="truefalse">判断对错</option>
+          <option value="matching">单词配对</option>
+        </select>
         <p class="center">连续答对：<strong id="quiz-streak">0</strong> · 最佳：<strong id="quiz-best">0</strong></p>
         <div class="card center">
           <div id="quiz-word" class="fc-word"></div>
