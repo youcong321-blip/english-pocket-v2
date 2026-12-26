@@ -358,7 +358,6 @@ function renderReviewSummary(){
   $('review-due-count').textContent=ids.length;
   $('review-start-btn').disabled=!ids.length;
   $('review-start-btn').textContent=ids.length?'开始智能复习 ('+ids.length+')':'暂时没有待复习单词';
-  $('review-session').classList.add('hidden');
   $('review-empty').classList.toggle('hidden',ids.length>0);
   return ids;
 }
