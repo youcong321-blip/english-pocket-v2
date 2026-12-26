@@ -400,27 +400,97 @@ document.querySelectorAll('[data-rating]').forEach(b=>b.addEventListener('click'
 
 // ---------- 测验 ----------
 let quizAnswer=null,quizLocked=false;
+function quizSample(count,excludeId=null){
+  const pool=VOCAB.filter(w=>w.id!==excludeId);
+  const out=[];
+  while(out.length<Math.min(count,pool.length)){
+    const w=pool[Math.floor(Math.random()*pool.length)];
+    if(!out.some(x=>x.id===w.id))out.push(w);
+  }
+  return out;
+}
+function finishQuiz(ok,detail=''){
+  quizLocked=true;
+  if(ok){
+    state.quizStreak++;state.quizBest=Math.max(state.quizBest,state.quizStreak);
+    $('quiz-feedback').textContent='✅ 回答正确！'+detail;
+    if(quizAnswer)bumpToday('quiz-word:'+quizAnswer.id);
+  }else{
+    state.quizStreak=0;
+    $('quiz-feedback').textContent='❌ '+(detail||('正确答案：'+(quizAnswer?quizAnswer.word:'')));
+  }
+  save();$('quiz-streak').textContent=state.quizStreak;$('quiz-best').textContent=state.quizBest;
+  $('quiz-next-btn').classList.remove('hidden');updateStats();
+}
 function newQuiz(){
   if(VOCAB.length<4)return;
   quizLocked=false;$('quiz-feedback').textContent='';$('quiz-next-btn').classList.add('hidden');
+  const type=$('quiz-type').value||'choice';
   quizAnswer=VOCAB[Math.floor(Math.random()*VOCAB.length)];
-  const opts=new Set([quizAnswer]);
-  while(opts.size<4)opts.add(VOCAB[Math.floor(Math.random()*VOCAB.length)]);
-  const arr=[...opts].sort(()=>Math.random()-0.5);
   $('quiz-word').textContent=quizAnswer.word;$('quiz-phonetic').textContent=quizAnswer.phonetic;
+  $('quiz-word').parentElement.classList.remove('hidden');
+  $('quiz-options').innerHTML='';
+  if(type==='choice'){
+    const opts=[quizAnswer,...quizSample(3,quizAnswer.id)].sort(()=>Math.random()-0.5);
+    $('quiz-options').innerHTML=opts.map(w=>'<button class="quiz-opt" data-id="'+w.id+'">'+esc(w.meaning)+'</button>').join('');
+    $('quiz-options').querySelectorAll('.quiz-opt').forEach(b=>b.addEventListener('click',()=>{
+      if(quizLocked)return;
+      const ok=Number(b.dataset.id)===quizAnswer.id;
+      b.classList.add(ok?'correct':'wrong');
+      if(!ok){const correct=$('quiz-options').querySelector('[data-id="'+quizAnswer.id+'"]');if(correct)correct.classList.add('correct');}
+      finishQuiz(ok,'正确释义：'+quizAnswer.meaning);
+    }));
+  }else if(type==='meaning'||type==='sentence'){
+    $('quiz-word').parentElement.classList.add('hidden');
+    const prompt=type==='meaning'?'<p class="meaning quiz-prompt">'+esc(quizAnswer.meaning)+'</p>':
+      '<p class="example quiz-prompt">'+esc(quizAnswer.en.replace(new RegExp(quizAnswer.word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'),'________'))+'</p>';
+    $('quiz-options').innerHTML=prompt+'<input id="quiz-answer-input" class="quiz-answer-input" type="text" autocomplete="off" autocapitalize="none" placeholder="输入英文单词"><button id="quiz-check-answer" class="primary-btn">提交答案</button>';
+    const check=()=>{
+      if(quizLocked)return;
+      const value=$('quiz-answer-input').value.trim().toLowerCase().replace(/[^a-z'-]/g,'');
+      const expected=quizAnswer.word.toLowerCase().replace(/[^a-z'-]/g,'');
+      finishQuiz(value===expected,'正确答案：'+quizAnswer.word);
+    };
+    $('quiz-check-answer').addEventListener('click',check);
+    $('quiz-answer-input').addEventListener('keydown',e=>{if(e.key==='Enter')check();});
+    $('quiz-answer-input').focus();
+  }else if(type==='truefalse'){
+    const isTrue=Math.random()<0.5;
+    const candidate=isTrue?quizAnswer:quizSample(1,quizAnswer.id)[0];
+    $('quiz-options').innerHTML='<p class="meaning quiz-prompt">'+esc(candidate.meaning)+'</p><div class="btn-row"><button class="quiz-opt" data-truth="true">正确</button><button class="quiz-opt" data-truth="false">不正确</button></div>';
+    $('quiz-options').querySelectorAll('[data-truth]').forEach(b=>b.addEventListener('click',()=>{
+      if(quizLocked)return;
+      const ok=(b.dataset.truth==='true')===isTrue;
+      b.classList.add(ok?'correct':'wrong');finishQuiz(ok,'该单词的正确释义：'+quizAnswer.meaning);
+    }));
+  }else if(type==='matching'){
+    const words=[quizAnswer,...quizSample(3,quizAnswer.id)];
+    const meanings=[...words].sort(()=>Math.random()-0.5);
+    let selected=null;const matched=new Set();
+    $('quiz-word').parentElement.classList.add('hidden');
+    $('quiz-options').innerHTML='<p class="muted center">先选左侧单词，再选择右侧对应的中文释义。</p><div class="matching-grid"><div>'+words.map(w=>'<button class="match-word" data-id="'+w.id+'">'+esc(w.word)+'</button>').join('')+'</div><div>'+meanings.map(w=>'<button class="match-meaning" data-id="'+w.id+'">'+esc(w.meaning)+'</button>').join('')+'</div></div>';
+    $('quiz-options').querySelectorAll('.match-word').forEach(b=>b.addEventListener('click',()=>{
+      if(quizLocked||matched.has(Number(b.dataset.id)))return;
+      selected=Number(b.dataset.id);
+      $('quiz-options').querySelectorAll('.match-word').forEach(x=>x.classList.toggle('selected',x===b));
+    }));
+    $('quiz-options').querySelectorAll('.match-meaning').forEach(b=>b.addEventListener('click',()=>{
+      if(quizLocked||selected===null||matched.has(Number(b.dataset.id)))return;
+      const wordBtn=$('quiz-options').querySelector('.match-word[data-id="'+selected+'"]');
+      if(selected===Number(b.dataset.id)){
+        matched.add(selected);wordBtn.classList.add('correct');b.classList.add('correct');
+        wordBtn.disabled=true;b.disabled=true;selected=null;
+        if(matched.size===words.length)finishQuiz(true,'四组全部配对成功');
+      }else{
+        b.classList.add('wrong');if(wordBtn)wordBtn.classList.add('wrong');
+        selected=null;$('quiz-options').querySelectorAll('.match-word').forEach(x=>x.classList.remove('selected'));
+        setTimeout(()=>{b.classList.remove('wrong');if(wordBtn)wordBtn.classList.remove('wrong');},500);
+      }
+    }));
+  }
   $('quiz-streak').textContent=state.quizStreak;$('quiz-best').textContent=state.quizBest;
-  $('quiz-options').innerHTML=arr.map(w=>'<button class="quiz-opt" data-id="'+w.id+'">'+esc(w.meaning)+'</button>').join('');
-  $('quiz-options').querySelectorAll('.quiz-opt').forEach(b=>b.addEventListener('click',()=>{
-    if(quizLocked)return;quizLocked=true;
-    const ok=Number(b.dataset.id)===quizAnswer.id;
-    b.classList.add(ok?'correct':'wrong');
-    if(!ok)$('quiz-options').querySelector('[data-id="'+quizAnswer.id+'"]').classList.add('correct');
-    if(ok){state.quizStreak++;state.quizBest=Math.max(state.quizBest,state.quizStreak);$('quiz-feedback').textContent='✅ 回答正确！';bumpToday('quiz-word:'+quizAnswer.id);}
-    else{state.quizStreak=0;$('quiz-feedback').textContent='❌ 正确答案：'+quizAnswer.meaning;}
-    save();$('quiz-streak').textContent=state.quizStreak;$('quiz-best').textContent=state.quizBest;
-    $('quiz-next-btn').classList.remove('hidden');updateStats();
-  }));
 }
+$('quiz-type').addEventListener('change',newQuiz);
 $('quiz-next-btn').addEventListener('click',newQuiz);
 $('quiz-speak').addEventListener('click',()=>{if(quizAnswer)speak(quizAnswer.word);});
 
