@@ -368,3 +368,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .wordlist-dialog-create input{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#fff}
 .wordlist-dialog-create .primary-btn{margin-top:12px}
 @media(max-width:380px){.custom-list-detail-head{align-items:flex-start;flex-direction:column}.custom-list-detail-head button{width:100%}}
+
+#page-words>.mode-tabs{overflow-x:auto;justify-content:flex-start;scrollbar-width:none}
+#page-words>.mode-tabs::-webkit-scrollbar{display:none}
+#page-words>.mode-tabs .mode-tab{flex:0 0 auto;min-width:max-content;padding-left:13px;padding-right:13px}
