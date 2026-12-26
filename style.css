@@ -301,3 +301,29 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .matching-grid button.correct{border-color:#8bd2aa;background:#eaf8f0;color:#18764d}
 .matching-grid button.wrong{border-color:#e8a19a;background:#fff0ee;color:#a94438}
 .matching-grid button:disabled{opacity:1}
+
+/* V3.0: graded contextual reading */
+.reading-level-filter{display:flex;gap:7px;overflow-x:auto;padding:2px 0 12px}
+.reading-level-filter .pill{white-space:nowrap}
+.reading-list-item{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:14px 13px;margin:0 0 9px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:var(--shadow);min-height:68px}
+.reading-level{flex:none;border-radius:9px;background:#edf4ff;color:#285fc5;font-size:11px;font-weight:800;padding:6px 8px}
+.reading-list-copy{display:grid;gap:3px;min-width:0;flex:1}
+.reading-list-copy strong{font-size:15px}
+.reading-list-copy small{font-size:12px;color:var(--muted)}
+.reading-done{font-size:20px;color:var(--green);font-weight:800}
+.reading-article{padding:18px}
+.reading-article-meta{font-size:12px;color:var(--muted);font-weight:700}
+.reading-article h3{font-size:21px;margin:7px 0 14px}
+.reading-english{font-size:17px;line-height:2.05;color:#26364f}
+.reading-token{display:inline;border:0;border-radius:5px;padding:0 2px;background:#eaf2ff;color:#2057bd;font:inherit;font-weight:650;line-height:1.7}
+.reading-token.known{background:#e8f7ef;color:#17734b}
+.reading-translation{margin:17px 0 12px;padding:13px;border-radius:13px;background:#f6f8fc;color:#5d6a7f;font-size:14px}
+.reading-translation strong{color:#334155}
+.reading-translation p{margin:6px 0 0;line-height:1.7}
+.reading-word-detail{padding:14px;margin:12px 0;border:1px solid #d9e5fa;border-radius:14px;background:#f8fbff}
+.reading-word-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.reading-word-head strong{font-size:22px;color:#2057bd}
+.reading-word-head span{font-size:13px;color:var(--muted)}
+.reading-word-detail .card-actions{margin-top:10px}
+.reading-article #reading-complete-btn{margin-top:8px}
+@media(hover:hover){.reading-list-item:hover{border-color:#bfd0eb}.reading-token:hover{background:#dceaff}}
