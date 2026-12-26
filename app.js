@@ -12,13 +12,16 @@ function todayStr(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1
 function dayIndex(d=new Date()){return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);}
 function pickDaily(list,count,seedMul){if(!list.length)return[];const start=(dayIndex()*seedMul)%list.length;const out=[];for(let i=0;i<count;i++)out.push(list[(start+i)%list.length]);return out;}
 
-let state, storageRecoveryNotice=false, storageWriteWarning=false;
+let state, storageRecoveryNotice=false, storageBackupSucceeded=false, storageWriteWarning=false;
 try{
   const raw=localStorage.getItem(LS_KEY);
   state=raw?JSON.parse(raw):null;
   if(raw&&(!state||typeof state!=='object'||Array.isArray(state)))throw new Error('Invalid saved state');
 }catch(e){
-  try{const raw=localStorage.getItem(LS_KEY);if(raw)localStorage.setItem(LS_KEY+'_corrupt_backup',raw);}catch(_){}
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    if(raw){localStorage.setItem(LS_KEY+'_corrupt_backup',raw);storageBackupSucceeded=true;}
+  }catch(_){}
   state=null;storageRecoveryNotice=true;
 }
 if(!state||typeof state!=='object'||Array.isArray(state))state={};
@@ -29,7 +32,14 @@ state.checkins=Array.isArray(state.checkins)?state.checkins:[];
 state.quizStreak=Number.isFinite(state.quizStreak)?Math.max(0,state.quizStreak):0;
 state.quizBest=Number.isFinite(state.quizBest)?Math.max(0,state.quizBest):0;
 state.todayCountByDate=isRecord(state.todayCountByDate)?state.todayCountByDate:{};
+Object.keys(state.todayCountByDate).forEach(d=>{
+  const n=Number(state.todayCountByDate[d]);
+  state.todayCountByDate[d]=Number.isFinite(n)?Math.max(0,n):0;
+});
 state.todayCountedByDate=isRecord(state.todayCountedByDate)?state.todayCountedByDate:{};
+Object.keys(state.todayCountedByDate).forEach(d=>{
+  if(!Array.isArray(state.todayCountedByDate[d]))state.todayCountedByDate[d]=[];
+});
 state.speechRate=Number.isFinite(state.speechRate)?Math.min(1.5,Math.max(0.5,state.speechRate)):0.9;
 // 每日任务：校验结构后按本地日历日期生成或恢复。
 if(!isRecord(state.daily)||state.daily.date!==todayStr()
@@ -42,6 +52,10 @@ if(!isRecord(state.daily)||state.daily.date!==todayStr()
     grammarId:GRAMMAR.length?GRAMMAR[dayIndex()%GRAMMAR.length].id:null,
     doneWords:[],donePhrases:[],dialogueDone:false,grammarDone:false};
 }else{
+  state.daily.wordIds=state.daily.wordIds.filter(id=>VOCAB.some(w=>w.id===id));
+  state.daily.phraseIds=state.daily.phraseIds.filter(id=>PHRASES.some(p=>p.id===id));
+  state.daily.doneWords=[...new Set(state.daily.doneWords.filter(id=>state.daily.wordIds.includes(id)))];
+  state.daily.donePhrases=[...new Set(state.daily.donePhrases.filter(id=>state.daily.phraseIds.includes(id)))];
   state.daily.dialogueDone=!!state.daily.dialogueDone;
   state.daily.grammarDone=!!state.daily.grammarDone;
 }
@@ -412,5 +426,5 @@ renderSpeechRate();
 // 初始化
 renderCategoryPills();renderVocab();renderScenePills();renderPhrases();
 renderDialogueList();renderGrammar();renderDaily();updateStats();
-if(storageRecoveryNotice)toast('检测到损坏的学习记录，已备份原数据并初始化进度');
+if(storageRecoveryNotice)toast(storageBackupSucceeded?'检测到损坏的学习记录，原数据已备份并初始化进度':'检测到损坏的学习记录，无法备份原数据，已初始化进度');
 else if(storageWriteWarning)toast('学习记录暂时无法保存，请检查手机存储空间或浏览器设置');
