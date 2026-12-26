@@ -327,3 +327,9 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .reading-word-detail .card-actions{margin-top:10px}
 .reading-article #reading-complete-btn{margin-top:8px}
 @media(hover:hover){.reading-list-item:hover{border-color:#bfd0eb}.reading-token:hover{background:#dceaff}}
+
+.home-review-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;margin:14px 0}
+.home-review-card strong{font-size:15px}
+.home-review-card p{font-size:12px;margin:3px 0 0}
+.home-review-card .ghost-btn{flex:none;min-height:40px;padding:8px 12px;font-size:13px}
+.home-review-card button:disabled{opacity:.5}
