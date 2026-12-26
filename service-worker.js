@@ -1,4 +1,4 @@
-const CACHE = 'english-pocket-v2-v3';
+const CACHE = 'english-pocket-v2-v4';
 const ASSETS = [
   './', './index.html', './manifest.json',
   './style.css', './app.js',

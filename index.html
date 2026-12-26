@@ -153,6 +153,15 @@
         </div>
       </div>
       <div class="card">
+        <h3>💾 学习进度备份</h3>
+        <p class="muted">进度只存在这台手机的浏览器里。导出一个备份文件保存好，换手机或清数据后可以导回来。</p>
+        <div class="mode-tabs">
+          <button id="export-btn" class="mode-tab">导出备份</button>
+          <button id="import-btn" class="mode-tab">导入备份</button>
+        </div>
+        <input id="import-file" type="file" accept="application/json,.json" class="hidden">
+      </div>
+      <div class="card">
         <h3>ℹ️ 内容规模</h3>
         <p id="content-counts" class="muted"></p>
       </div>
