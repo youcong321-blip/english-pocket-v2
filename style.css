@@ -261,3 +261,6 @@ button:disabled{opacity:.55;cursor:not-allowed}
  .word-card .card-actions .icon-btn{flex:1 1 42%}
  .fc-review-btn{font-size:14px}
 }
+
+.fc-filter-btn{display:block;margin:0 auto 10px;min-height:40px;padding:8px 15px;font-size:13px}
+.fc-filter-btn.active{background:#edf4ff;border-color:#bcd2fb;color:#245bc7;font-weight:700}
