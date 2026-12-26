@@ -27,6 +27,9 @@ try{
 if(!state||typeof state!=='object'||Array.isArray(state))state={};
 const isRecord=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
 state.mastered=Array.isArray(state.mastered)?state.mastered:[];
+// 隐藏仅影响词库展示，不会删除掌握记录或单词数据。
+state.hiddenMasteredWords=Array.isArray(state.hiddenMasteredWords)?[...new Set(state.hiddenMasteredWords.filter(Number.isFinite))]:[];
+state.reviewWords=Array.isArray(state.reviewWords)?[...new Set(state.reviewWords.filter(Number.isFinite))]:[];
 state.learnedPhrases=Array.isArray(state.learnedPhrases)?state.learnedPhrases:[];
 state.checkins=Array.isArray(state.checkins)?state.checkins:[];
 state.quizStreak=Number.isFinite(state.quizStreak)?Math.max(0,state.quizStreak):0;
@@ -130,6 +133,8 @@ function isMastered(id){return state.mastered.includes(id);}
 function toggleMaster(id){
   if(isMastered(id)){
     state.mastered=state.mastered.filter(x=>x!==id);
+    state.hiddenMasteredWords=state.hiddenMasteredWords.filter(x=>x!==id);
+    state.reviewWords=state.reviewWords.filter(x=>x!==id);
     state.daily.doneWords=state.daily.doneWords.filter(x=>x!==id);
     unbumpToday('word:'+id);toast('已取消掌握标记');
   }else{
@@ -190,25 +195,39 @@ $('checkin-btn').addEventListener('click',()=>{
 });
 
 // ---------- 单词 ----------
-let currentCategory='all', vocabShown=60;
+let currentCategory='all', vocabShown=60, showHiddenMastered=false;
 function filteredVocab(){
   const q=$('vocab-search').value.trim().toLowerCase();
   const only=$('toggle-only-mastered').checked;
   return VOCAB.filter(w=>(currentCategory==='all'||w.category===currentCategory)
+    &&(showHiddenMastered?state.hiddenMasteredWords.includes(w.id):!state.hiddenMasteredWords.includes(w.id))
     &&(!only||isMastered(w.id))
     &&(!q||w.word.toLowerCase().includes(q)||w.meaning.includes(q)));
 }
-function wordCardHTML(w){
-  const m=isMastered(w.id);
+function wordCardHTML(w,showListActions=false){
+  const m=isMastered(w.id), hidden=state.hiddenMasteredWords.includes(w.id);
   return '<div class="word-card"><div class="word-head"><span class="w">'+esc(w.word)+'</span><span class="pos">'+esc(w.pos)+'</span><span class="muted">'+esc(w.phonetic)+'</span><span class="chip">'+esc(CATEGORY_NAMES[w.category]||w.category)+'</span></div>'
     +'<div class="meaning">'+esc(w.meaning)+'</div>'
     +'<p class="example">'+esc(w.en)+'</p><p class="example muted">'+esc(w.zh)+'</p>'
     +'<div class="card-actions"><button class="icon-btn" data-speak="'+esc(w.word)+'">🔊 发音</button>'
-    +'<button class="icon-btn'+(m?' mastered':'')+'" data-master="'+w.id+'">'+(m?'★ 已掌握':'☆ 标记掌握')+'</button></div></div>';
+    +'<button class="icon-btn'+(m?' mastered':'')+'" data-master="'+w.id+'">'+(m?'★ 已掌握':'☆ 未掌握 · 标记掌握')+'</button>'
+    +(showListActions&&m?'<button class="icon-btn '+(hidden?'restore-word':'hide-word')+'" '+(hidden?'data-restore-master':'data-hide-master')+'="'+w.id+'">'+(hidden?'↩ 恢复显示':'⊖ 从词库隐藏')+'</button>':'')
+    +'</div></div>';
 }
 function bindWordCards(root){
   root.querySelectorAll('[data-speak]').forEach(b=>b.addEventListener('click',()=>speak(b.dataset.speak)));
   root.querySelectorAll('[data-master]').forEach(b=>b.addEventListener('click',()=>toggleMaster(Number(b.dataset.master))));
+  root.querySelectorAll('[data-hide-master]').forEach(b=>b.addEventListener('click',()=>{
+    const id=Number(b.dataset.hideMaster);
+    if(!isMastered(id))return;
+    if(!state.hiddenMasteredWords.includes(id))state.hiddenMasteredWords.push(id);
+    save();renderVocab(false);toast('已从当前词库隐藏，学习记录仍保留');
+  }));
+  root.querySelectorAll('[data-restore-master]').forEach(b=>b.addEventListener('click',()=>{
+    const id=Number(b.dataset.restoreMaster);
+    state.hiddenMasteredWords=state.hiddenMasteredWords.filter(x=>x!==id);
+    save();renderVocab(false);toast('已恢复到词库');
+  }));
 }
 function renderCategoryPills(){
   const cats=['all',...new Set(VOCAB.map(w=>w.category))];
@@ -218,14 +237,23 @@ function renderCategoryPills(){
 function renderVocab(reset=true){
   if(reset)vocabShown=60;
   const list=filteredVocab();
+  const hiddenCount=state.hiddenMasteredWords.length;
   $('vocab-count-label').textContent='共 '+list.length+' 个';
-  $('vocab-list').innerHTML=list.slice(0,vocabShown).map(wordCardHTML).join('')||'<p class="muted center">没有找到单词，换个关键词试试。</p>';
+  $('hidden-words-btn').textContent=showHiddenMastered?'↩ 返回正常词库':'显示已隐藏词汇 ('+hiddenCount+')';
+  $('hidden-words-btn').classList.toggle('hidden',!showHiddenMastered&&hiddenCount===0);
+  $('toggle-only-mastered').disabled=showHiddenMastered;
+  $('vocab-list').innerHTML=list.slice(0,vocabShown).map(w=>wordCardHTML(w,true)).join('')||'<p class="muted center">'+(showHiddenMastered?'暂无隐藏的已掌握单词。':'没有找到单词，换个关键词试试。')+'</p>';
   bindWordCards($('vocab-list'));
   $('vocab-more').style.display=list.length>vocabShown?'block':'none';
 }
 $('vocab-search').addEventListener('input',()=>{renderVocab();resetFlashcards();});
 $('clear-search').addEventListener('click',()=>{$('vocab-search').value='';renderVocab();resetFlashcards();});
-$('toggle-only-mastered').addEventListener('change',()=>{renderVocab();resetFlashcards();});
+$('toggle-only-mastered').addEventListener('change',()=>{showHiddenMastered=false;renderVocab();resetFlashcards();});
+$('hidden-words-btn').addEventListener('click',()=>{
+  showHiddenMastered=!showHiddenMastered;
+  $('toggle-only-mastered').checked=false;
+  vocabShown=60;renderVocab();resetFlashcards();
+});
 $('vocab-more').addEventListener('click',()=>{vocabShown+=60;renderVocab(false);});
 
 // 单词子模式
@@ -237,11 +265,23 @@ document.querySelectorAll('#page-words .mode-tab').forEach(b=>b.addEventListener
 }));
 
 // ---------- 闪卡 ----------
-let fcIndex=0;
-function fcList(){const l=filteredVocab();return l.length?l:VOCAB;}
+let fcIndex=0, flashcardReviewOnly=false;
+function fcList(){const list=filteredVocab();return flashcardReviewOnly?list.filter(w=>state.reviewWords.includes(w.id)):list;}
 function resetFlashcards(){fcIndex=0;}
 function renderFlashcard(){
-  const list=fcList();if(!list.length)return;
+  const list=fcList();
+  $('fc-review-filter').textContent=flashcardReviewOnly?'显示全部单词':'只复习待复习 ('+state.reviewWords.length+')';
+  $('fc-review-filter').classList.toggle('active',flashcardReviewOnly);
+  if(!list.length){
+    $('fc-counter').textContent='当前筛选下没有可复习的单词';
+    $('fc-word').textContent='没有单词';
+    $('fc-phonetic').textContent='请调整词库筛选条件';
+    $('fc-meaning').textContent='返回词库选择其他单词';
+    $('fc-example-en').textContent='';$('fc-example-zh').textContent='';
+    $('fc-master-btn').disabled=true;$('fc-review-btn').disabled=true;
+    return;
+  }
+  $('fc-master-btn').disabled=false;$('fc-review-btn').disabled=false;
   fcIndex=((fcIndex%list.length)+list.length)%list.length;
   const w=list[fcIndex];
   $('flashcard-inner').classList.remove('flipped');
@@ -253,13 +293,53 @@ function renderFlashcard(){
 }
 function updateFlashcardMasterBtn(){
   const list=fcList();if(!list.length)return;const w=list[((fcIndex%list.length)+list.length)%list.length];
-  $('fc-master-btn').textContent=isMastered(w.id)?'★ 已掌握（点此取消）':'☆ 标记已掌握';
+  $('fc-master-btn').textContent=isMastered(w.id)?'★ 已掌握（取消标记）':'✓ 认识，标记掌握并下一张';
 }
-$('flashcard').addEventListener('click',()=>$('flashcard-inner').classList.toggle('flipped'));
+let fcTouchStartX=null,fcTouchStartY=null,fcSuppressClickUntil=0;
+function flipFlashcard(){$('flashcard-inner').classList.toggle('flipped');}
+$('flashcard').addEventListener('click',()=>{if(Date.now()<fcSuppressClickUntil)return;flipFlashcard();});
+$('flashcard').addEventListener('touchstart',e=>{
+  const t=e.changedTouches[0];fcTouchStartX=t.clientX;fcTouchStartY=t.clientY;
+},{passive:true});
+$('flashcard').addEventListener('touchend',e=>{
+  if(fcTouchStartX===null)return;
+  const t=e.changedTouches[0],dx=t.clientX-fcTouchStartX,dy=t.clientY-fcTouchStartY;
+  fcTouchStartX=fcTouchStartY=null;
+  if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.2){
+    fcSuppressClickUntil=Date.now()+450;
+    if(dx<0)fcIndex++;else fcIndex--;
+    renderFlashcard();
+  }
+},{passive:true});
 $('fc-next').addEventListener('click',()=>{fcIndex++;renderFlashcard();});
 $('fc-prev').addEventListener('click',()=>{fcIndex--;renderFlashcard();});
+$('fc-review-btn').addEventListener('click',()=>{
+  const l=fcList();if(!l.length)return;
+  const w=l[((fcIndex%l.length)+l.length)%l.length];
+  if(!state.reviewWords.includes(w.id))state.reviewWords.push(w.id);
+  save();toast('已加入待复习列表');
+  // 在待复习模式下标记后回到完整词库，避免单张待复习卡片循环出现。
+  if(flashcardReviewOnly)flashcardReviewOnly=false;
+  fcIndex++;renderFlashcard();
+});
+$('fc-review-filter').addEventListener('click',()=>{
+  flashcardReviewOnly=!flashcardReviewOnly;fcIndex=0;renderFlashcard();
+});
+document.addEventListener('keydown',e=>{
+  if($('mode-flashcard').classList.contains('hidden'))return;
+  if(e.key==='ArrowRight'){e.preventDefault();fcIndex++;renderFlashcard();}
+  else if(e.key==='ArrowLeft'){e.preventDefault();fcIndex--;renderFlashcard();}
+  else if(e.key===' '||e.key==='Enter'){
+    if(e.target===$('flashcard')){e.preventDefault();flipFlashcard();}
+  }
+});
 $('fc-speak').addEventListener('click',()=>{const l=fcList();if(l.length)speak(l[((fcIndex%l.length)+l.length)%l.length].word);});
-$('fc-master-btn').addEventListener('click',()=>{const l=fcList();if(l.length)toggleMaster(l[((fcIndex%l.length)+l.length)%l.length].id);});
+$('fc-master-btn').addEventListener('click',()=>{
+  const l=fcList();if(!l.length)return;
+  const w=l[((fcIndex%l.length)+l.length)%l.length];
+  if(!isMastered(w.id)){toggleMaster(w.id);fcIndex++;renderFlashcard();}
+  else toggleMaster(w.id);
+});
 
 // ---------- 测验 ----------
 let quizAnswer=null,quizLocked=false;
@@ -330,7 +410,8 @@ function renderPhrases(reset=true){
   bindPhraseCards($('phrase-list'));
   $('phrase-more').style.display=list.length>phraseShown?'block':'none';
 }
-$('phrase-search').addEventListener('input',()=>renderPhrases());
+$('phrase-search').addEventListener('input',()=>{renderPhrases();$('phrase-clear').classList.toggle('hidden',!$('phrase-search').value);});
+$('phrase-clear').addEventListener('click',()=>{$('phrase-search').value='';$('phrase-clear').classList.add('hidden');renderPhrases();$('phrase-search').focus();});
 $('phrase-more').addEventListener('click',()=>{phraseShown+=60;renderPhrases(false);});
 
 function switchPhraseMode(mode){

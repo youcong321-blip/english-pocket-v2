@@ -60,20 +60,25 @@
           <button id="clear-search" aria-label="清空搜索">✕</button>
         </div>
         <div id="category-pills" class="pills"></div>
-        <label class="toggle-row"><input type="checkbox" id="toggle-only-mastered"> 只看已掌握 <span id="vocab-count-label" class="muted"></span></label>
+        <div class="word-filter-bar">
+          <label class="toggle-row"><input type="checkbox" id="toggle-only-mastered"> 只看已掌握 <span id="vocab-count-label" class="muted"></span></label>
+          <button id="hidden-words-btn" class="ghost-btn small hidden" type="button">显示已隐藏词汇 (0)</button>
+        </div>
+        <p class="muted filter-hint">已掌握单词可单独隐藏；隐藏只改变列表显示，不会删除学习记录。</p>
         <div id="vocab-list"></div>
         <button id="vocab-more" class="ghost-btn">加载更多</button>
       </div>
 
       <div id="mode-flashcard" class="hidden">
         <p class="muted center" id="fc-counter"></p>
+        <button id="fc-review-filter" class="ghost-btn fc-filter-btn" type="button">只复习待复习 (0)</button>
         <div class="flashcard" id="flashcard">
           <div class="flashcard-inner" id="flashcard-inner">
             <div class="flash-face flash-front">
               <span id="fc-category" class="chip"></span>
               <div id="fc-word" class="fc-word"></div>
               <div id="fc-phonetic" class="muted"></div>
-              <p class="muted">点卡片看释义</p>
+              <p class="muted">点击翻面 · 左右滑动切换</p>
             </div>
             <div class="flash-face flash-back">
               <div id="fc-meaning" class="fc-meaning"></div>
@@ -83,11 +88,12 @@
           </div>
         </div>
         <div class="btn-row">
-          <button id="fc-prev" class="ghost-btn">⬅ 上一张</button>
+          <button id="fc-prev" class="ghost-btn">← 上一张</button>
           <button id="fc-speak" class="ghost-btn">🔊 发音</button>
-          <button id="fc-next" class="ghost-btn">下一张 ➡</button>
+          <button id="fc-next" class="ghost-btn">下一张 →</button>
         </div>
-        <button id="fc-master-btn" class="primary-btn">☆ 标记已掌握</button>
+        <button id="fc-review-btn" class="ghost-btn fc-review-btn">↻ 不熟悉，加入待复习</button>
+        <button id="fc-master-btn" class="primary-btn">✓ 认识，标记掌握并下一张</button>
       </div>
 
       <div id="mode-quiz" class="hidden">
@@ -110,7 +116,7 @@
         <button class="mode-tab" data-pmode="dialogues">场景对话</button>
       </div>
       <div id="pmode-phrases">
-        <div class="search-row"><input id="phrase-search" type="search" placeholder="搜索口语或中文…" autocomplete="off"></div>
+        <div class="search-row"><input id="phrase-search" type="search" placeholder="搜索口语或中文…" autocomplete="off" aria-label="搜索口语或中文"><button id="phrase-clear" type="button" aria-label="清空口语搜索" title="清空搜索">✕</button></div>
         <div id="scene-pills" class="pills"></div>
         <p id="phrase-count-label" class="muted"></p>
         <div id="phrase-list"></div>
