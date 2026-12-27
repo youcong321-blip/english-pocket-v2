@@ -38,27 +38,27 @@ jobs:
             adb shell wm density
             adb shell pm list packages | grep -q 'com.android.chrome'
 
-            # Launch once to surface Chrome's first-run screen, then dismiss its known opt-out button.
+            # Open Chrome once. On a fresh Play Store emulator its first-run welcome screen is expected.
             adb shell am start -a android.intent.action.VIEW -d 'https://youcong321-blip.github.io/english-pocket-v2/' com.android.chrome
-            sleep 5
-            adb shell uiautomator dump /sdcard/chrome-setup.xml
-            adb pull /sdcard/chrome-setup.xml chrome-setup.xml
-            adb shell screencap -p /sdcard/chrome-setup.png
-            adb pull /sdcard/chrome-setup.png chrome-setup.png
+            sleep 8
+            adb shell screencap -p /sdcard/chrome-first-run.png
+            adb pull /sdcard/chrome-first-run.png chrome-first-run.png
+
+            # "Use without an account" button center from the Pixel 7 1080x2400 first-run UI.
             adb shell input tap 540 2093
             sleep 5
 
-            # Re-send the URL after Chrome's first-run screen has been dismissed.
+            # Re-send the URL after dismissing Chrome's first-run screen.
             adb shell am start -a android.intent.action.VIEW -d 'https://youcong321-blip.github.io/english-pocket-v2/' com.android.chrome
             sleep 30
 
-            # Collect evidence before assertions so a failed check remains diagnosable.
-            adb shell uiautomator dump /sdcard/window.xml
-            adb pull /sdcard/window.xml android-window.xml
+            # Save a screenshot and device logs before the UI assertion.
             adb shell screencap -p /sdcard/android-pwa.png
             adb pull /sdcard/android-pwa.png android-pwa.png
             adb logcat -d -t 8000 > android-logcat.txt
             adb shell dumpsys activity activities > android-activities.txt
+            adb shell uiautomator dump /sdcard/window.xml
+            adb pull /sdcard/window.xml android-window.xml
 
             # Check visible home-page content, not the HTML document title.
             grep -q '今日任务' android-window.xml
@@ -69,8 +69,7 @@ jobs:
         with:
           name: android-emulator-smoke-evidence
           path: |
-            chrome-setup.xml
-            chrome-setup.png
+            chrome-first-run.png
             android-window.xml
             android-pwa.png
             android-logcat.txt
