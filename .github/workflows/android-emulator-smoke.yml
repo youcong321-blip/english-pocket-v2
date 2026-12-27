@@ -38,21 +38,13 @@ jobs:
             adb shell wm density
             adb shell pm list packages | grep -q 'com.android.chrome'
 
-            # Open Chrome once. On a fresh Play Store emulator its first-run welcome screen is expected.
+            # Disable Chrome's first-run experience for this clean, disposable test emulator.
+            adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
+            adb shell am force-stop com.android.chrome
             adb shell am start -a android.intent.action.VIEW -d 'https://youcong321-blip.github.io/english-pocket-v2/' com.android.chrome
-            sleep 8
-            adb shell screencap -p /sdcard/chrome-first-run.png
-            adb pull /sdcard/chrome-first-run.png chrome-first-run.png
+            sleep 35
 
-            # "Use without an account" button center from the Pixel 7 1080x2400 first-run UI.
-            adb shell input tap 540 2093
-            sleep 5
-
-            # Re-send the URL after dismissing Chrome's first-run screen.
-            adb shell am start -a android.intent.action.VIEW -d 'https://youcong321-blip.github.io/english-pocket-v2/' com.android.chrome
-            sleep 30
-
-            # Save a screenshot and device logs before the UI assertion.
+            # Capture visual and diagnostic evidence before checking page content.
             adb shell screencap -p /sdcard/android-pwa.png
             adb pull /sdcard/android-pwa.png android-pwa.png
             adb logcat -d -t 8000 > android-logcat.txt
@@ -69,7 +61,6 @@ jobs:
         with:
           name: android-emulator-smoke-evidence
           path: |
-            chrome-first-run.png
             android-window.xml
             android-pwa.png
             android-logcat.txt
