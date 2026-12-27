@@ -394,3 +394,19 @@ button:disabled{opacity:.55;cursor:not-allowed}
 
 .quiz-scope-note{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .quiz-scope-note span{font-size:.9rem;font-weight:600}
+
+/* Beginner course path */
+.course-progress-track{height:9px;border-radius:99px;background:var(--border,#e5e7eb);overflow:hidden;margin:12px 0 6px}
+.course-progress-bar{height:100%;width:0;border-radius:inherit;background:var(--primary,#0284c7);transition:width .2s ease}
+.course-lesson-card{border:1px solid var(--border,#e5e7eb);border-radius:14px;padding:14px;margin:12px 0;background:var(--card,#fff)}
+.course-lesson-card.completed{border-color:var(--primary,#0284c7)}
+.course-lesson-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.course-lesson-heading strong{line-height:1.45}
+.course-lesson-status{font-size:12px;white-space:nowrap;color:var(--muted,#64748b)}
+.course-lesson-card>p{margin:8px 0;font-size:13px;line-height:1.6}
+.course-lesson-meta{color:var(--muted,#64748b)}
+.course-lesson-extras{margin:10px 0;padding:10px;border-radius:10px;background:var(--surface,#f8fafc);font-size:13px}
+.course-lesson-extras p{margin:6px 0}
+.course-lesson-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.course-lesson-actions button{flex:1 1 105px;min-height:38px}
+@media(max-width:380px){.course-lesson-card{padding:11px}.course-lesson-actions button{flex:1 1 100%}}

@@ -31,4 +31,5 @@ jobs:
           node --check analytics.js
           node --check wordlists.js
           node --check reading.js
+          node --check course.js
           node --check service-worker.js
