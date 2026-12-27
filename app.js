@@ -32,6 +32,7 @@ state.hiddenMasteredWords=Array.isArray(state.hiddenMasteredWords)?[...new Set(s
 state.reviewWords=Array.isArray(state.reviewWords)?[...new Set(state.reviewWords.filter(Number.isFinite))]:[];
 state.reviewLog=Array.isArray(state.reviewLog)?state.reviewLog.filter(x=>isRecord(x)&&Number.isFinite(Number(x.wordId))&&Number.isFinite(Number(x.rating))&&typeof x.reviewedAt==='string').slice(-5000):[];
 state.readingCompleted=Array.isArray(state.readingCompleted)?[...new Set(state.readingCompleted.filter(Number.isFinite))]:[];
+state.courseCompleted=Array.isArray(state.courseCompleted)?[...new Set(state.courseCompleted.filter(id=>window.BEGINNER_COURSE&&window.BEGINNER_COURSE.lessons.some(lesson=>lesson.id===id)))]:[];
 state.customLists=Array.isArray(state.customLists)?state.customLists.filter(x=>isRecord(x)&&typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.wordIds)).map(x=>({id:x.id,name:x.name.slice(0,40),context:typeof x.context==='string'?x.context.slice(0,80):'',wordIds:[...new Set(x.wordIds.filter(id=>VOCAB.some(w=>w.id===id)))],createdAt:x.createdAt||null})):[];
 state.reviewSchedule=isRecord(state.reviewSchedule)?state.reviewSchedule:{};
 Object.keys(state.reviewSchedule).forEach(id=>{
@@ -158,6 +159,7 @@ function switchPage(page){
   $('page-'+page).classList.add('active');
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
   $('header-title').textContent=PAGE_TITLES[page];
+  if(page==='me')renderBeginnerCourse();
   window.scrollTo(0,0);
 }
 document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>switchPage(b.dataset.page)));
@@ -777,6 +779,46 @@ function renderLearningAnalytics(){
     +'<div class="learning-chart" role="img" aria-label="近七天每日学习次数：'+data.days.map(x=>x.label+' '+x.count).join('，')+'">'+bars+'</div>'
     +'<p class="learning-rating-summary">近 7 天复习反馈：忘记 '+again+' · 困难 '+hard+' · 记得 '+good+' · 轻松 '+easy+'</p>';
 }
+function renderBeginnerCourse(){
+  const course=window.BEGINNER_COURSE;
+  if(!course||!$('course-lesson-list'))return;
+  const completed=new Set(state.courseCompleted);
+  const count=course.lessons.filter(lesson=>completed.has(lesson.id)).length;
+  $('course-progress-summary').textContent='已完成 '+count+' / '+course.lessons.length+' 课';
+  $('course-progress-bar').style.width=(course.lessons.length?Math.round(count/course.lessons.length*100):0)+'%';
+  $('course-lesson-list').innerHTML=course.lessons.map((lesson,index)=>{
+    const words=lesson.wordIds.map(id=>VOCAB.find(w=>w.id===id)).filter(Boolean);
+    const grammar=lesson.grammarIds.map(id=>GRAMMAR.find(g=>g.id===id)).filter(Boolean);
+    const phrases=PHRASES.filter(p=>lesson.phraseScenes.includes(p.scene)).slice(0,2);
+    const dialogue=DIALOGUES.find(d=>d.id===lesson.dialogueId);
+    const reading=(window.READING_DATA||[]).find(r=>r.id===lesson.readingId);
+    const done=completed.has(lesson.id);
+    return '<article class="course-lesson-card'+(done?' completed':'')+'"><div class="course-lesson-heading"><strong>第 '+(index+1)+' 课 · '+esc(lesson.title)+'</strong><span class="course-lesson-status">'+(done?'已完成':'待学习')+'</span></div>'
+      +'<p>'+esc(lesson.objective)+'</p>'
+      +'<p class="course-lesson-meta">本课词汇 '+words.length+' 个 · 语法：'+grammar.map(g=>esc(g.title)).join('、')+'</p>'
+      +(phrases.length?'<div class="course-lesson-extras"><strong>口语表达</strong>'+phrases.map(p=>'<p>'+esc(p.en)+' <span class="muted">'+esc(p.zh)+'</span></p>').join('')+'</div>':'')
+      +(dialogue?'<p class="course-lesson-meta">场景对话：'+esc(dialogue.title)+'</p>':'')
+      +(reading?'<p class="course-lesson-meta">配套阅读：'+esc(reading.title)+'（'+esc(reading.level)+'）</p>':'')
+      +'<div class="course-lesson-actions"><button class="ghost-btn small" data-course-practice="'+esc(lesson.id)+'">练习本课词汇</button><button class="ghost-btn small" data-course-review="'+esc(lesson.id)+'">加入智能复习</button><button class="ghost-btn small" data-course-complete="'+esc(lesson.id)+'">'+(done?'撤销完成':'标记完成')+'</button></div></article>';
+  }).join('');
+  $('course-lesson-list').querySelectorAll('[data-course-practice]').forEach(button=>button.addEventListener('click',()=>{
+    const lesson=course.lessons.find(x=>x.id===button.dataset.coursePractice);if(!lesson)return;
+    quizWordIds=lesson.wordIds.filter(id=>VOCAB.some(w=>w.id===id));
+    $('quiz-scope-text').textContent='课程练习：'+lesson.title+' · '+quizWordIds.length+' 个单词';
+    $('quiz-scope-note').classList.remove('hidden');
+    switchPage('words');document.querySelector('[data-mode="quiz"]').click();
+  }));
+  $('course-lesson-list').querySelectorAll('[data-course-review]').forEach(button=>button.addEventListener('click',()=>{
+    const lesson=course.lessons.find(x=>x.id===button.dataset.courseReview);if(!lesson)return;
+    lesson.wordIds.forEach(id=>{if(VOCAB.some(w=>w.id===id))window.EnglishPocketSRS.add(state,id);});
+    save();renderReviewSummary();toast('已将本课词汇加入 FSRS-7 智能复习');
+  }));
+  $('course-lesson-list').querySelectorAll('[data-course-complete]').forEach(button=>button.addEventListener('click',()=>{
+    const id=button.dataset.courseComplete;
+    state.courseCompleted=state.courseCompleted.includes(id)?state.courseCompleted.filter(x=>x!==id):[...state.courseCompleted,id];
+    save();renderBeginnerCourse();
+  }));
+}
 function updateStats(){
   const today=state.todayCountByDate[todayStr()]||0;
   $('header-today-count').textContent=today;
@@ -794,7 +836,7 @@ function updateStats(){
   const reviewStat=$('stat-review-due');if(reviewStat)reviewStat.textContent=dueCount;
   const homeCount=$('home-review-count');if(homeCount)homeCount.textContent=dueCount;
   renderLearningAnalytics();
-  $('content-counts').textContent='单词 '+VOCAB.length+' 个 · 口语 '+PHRASES.length+' 条 · 场景对话 '+DIALOGUES.length+' 组 · 语法点 '+GRAMMAR.length+' 个 · 阅读 '+(window.READING_DATA||[]).length+' 篇 · 自建词单 '+state.customLists.length+' 个';
+  $('content-counts').textContent='单词 '+VOCAB.length+' 个 · 口语 '+PHRASES.length+' 条 · 场景对话 '+DIALOGUES.length+' 组 · 语法点 '+GRAMMAR.length+' 个 · 阅读 '+(window.READING_DATA||[]).length+' 篇 · 自建词单 '+state.customLists.length+' 个 · 入门课程 '+(window.BEGINNER_COURSE?window.BEGINNER_COURSE.lessons.length:0)+' 课';
 }
 $('reset-btn').addEventListener('click',()=>{
   if(confirm('确定要重置全部学习进度吗？此操作不可恢复。')){
