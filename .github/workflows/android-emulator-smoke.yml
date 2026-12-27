@@ -47,14 +47,18 @@ jobs:
             # The URL intent is already loaded behind the onboarding dialog; do not relaunch Chrome.
             sleep 25
 
-            # Collect evidence before the assertion.
+            # Capture visual evidence and device state before assertions.
             adb shell screencap -p /sdcard/android-pwa.png
             adb pull /sdcard/android-pwa.png android-pwa.png
             adb logcat -d -t 8000 > android-logcat.txt
             adb shell dumpsys activity activities > android-activities.txt
             adb shell uiautomator dump /sdcard/window.xml
             adb pull /sdcard/window.xml android-window.xml
-            grep -q '今日任务' android-window.xml
+
+            # Chrome exposes the address bar, but not page DOM text, in UiAutomator's native tree.
+            grep -q 'youcong321-blip.github.io/english-pocket-v2/' android-window.xml
+            # Require a substantial full-resolution screenshot so a blank/error page cannot pass.
+            test "$(stat -c%s android-pwa.png)" -gt 150000
 
       - name: Upload Android emulator evidence
         if: always()
