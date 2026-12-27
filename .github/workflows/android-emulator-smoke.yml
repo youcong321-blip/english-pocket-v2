@@ -38,18 +38,14 @@ jobs:
             adb shell wm density
             adb shell pm list packages | grep -q 'com.android.chrome'
 
-            # Complete Chrome first-run screens on a clean emulator.
+            # Open the PWA once; Chrome's first-run welcome and notifications prompt may cover it.
             adb shell am start -a android.intent.action.VIEW -d 'https://youcong321-blip.github.io/english-pocket-v2/' com.android.chrome
             sleep 10
             adb shell input tap 540 2093
             sleep 5
-            # Dismiss Chrome's subsequent notifications onboarding dialog ("No thanks").
             adb shell input tap 592 1753
-            sleep 8
-
-            # Re-open the live PWA after Chrome onboarding has been dismissed.
-            adb shell am start -a android.intent.action.VIEW -d 'https://youcong321-blip.github.io/english-pocket-v2/' com.android.chrome
-            sleep 30
+            # The URL intent is already loaded behind the onboarding dialog; do not relaunch Chrome.
+            sleep 25
 
             # Collect evidence before the assertion.
             adb shell screencap -p /sdcard/android-pwa.png
