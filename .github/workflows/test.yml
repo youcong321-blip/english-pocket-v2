@@ -18,12 +18,12 @@ jobs:
           node-version: 24
       - name: Install pinned dependencies
         run: npm install --no-audit --no-fund
-      - name: Run scheduler regression tests
-        run: npm test
       - name: Build official FSRS browser bundle
         run: npm run build:fsrs
       - name: Validate generated FSRS bundle
         run: node --check fsrs.bundle.js
+      - name: Run scheduler regression tests
+        run: npm test
       - name: Check browser scripts parse
         run: |
           node --check app.js

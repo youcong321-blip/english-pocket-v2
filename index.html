@@ -236,6 +236,16 @@
         <p>用 Chrome 打开本页 → 右上角菜单 →「添加到主屏幕 / 安装应用」。安装后可离线使用，进度保存在本机。</p>
         <button id="install-btn" class="primary-btn hidden">安装应用</button>
       </div>
+      <div class="card fsrs-retention-card">
+        <h3>🎯 FSRS-7 目标记忆保留率</h3>
+        <p class="muted">目标越高，系统会安排更频繁的复习，以提高长期记住单词的概率。90% 是均衡默认值。</p>
+        <div class="mode-tabs fsrs-retention-options">
+          <button class="mode-tab" data-fsrs-retention="0.85" type="button">85% · 复习较少</button>
+          <button class="mode-tab" data-fsrs-retention="0.9" type="button">90% · 均衡</button>
+          <button class="mode-tab" data-fsrs-retention="0.95" type="button">95% · 复习较多</button>
+        </div>
+        <p id="fsrs-retention-summary" class="muted"></p>
+      </div>
       <div class="card">
         <h3>🔊 发音语速</h3>
         <p class="muted">离线发音用手机本地英文语音。觉得慢或快可以在这里调，点选后会试听一句。</p>
