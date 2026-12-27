@@ -1,12 +1,13 @@
-/* Offline spaced-repetition scheduler.
- * Current production algorithm: lightweight SM-2-style scheduling (not FSRS).
- * Review events are recorded so a future algorithm migration can use real history.
+/* Offline FSRS-7 spaced-repetition scheduler.
+ * Uses the official ts-fsrs v6 implementation, bundled locally for PWA/offline use.
+ * Legacy SM-2 schedules remain intact until each card receives its first FSRS review.
  */
 (function(){
   'use strict';
   const MAX_REVIEW_LOG=5000;
   function dateKey(date=new Date()){
-    return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
+    const d=date instanceof Date?date:new Date(date);
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   }
   function dayNumber(key){
     const p=String(key).split('-').map(Number);
@@ -20,18 +21,30 @@
     if(!state.reviewSchedule||typeof state.reviewSchedule!=='object'||Array.isArray(state.reviewSchedule))state.reviewSchedule={};
     if(!Array.isArray(state.reviewWords))state.reviewWords=[];
     if(!Array.isArray(state.reviewLog))state.reviewLog=[];
+    if(!state.fsrsCards||typeof state.fsrsCards!=='object'||Array.isArray(state.fsrsCards))state.fsrsCards={};
     return state.reviewSchedule;
   }
+  function cardDue(card){
+    const value=card&&card.dueAt;
+    const time=value instanceof Date?value.getTime():Date.parse(value);
+    return Number.isFinite(time)?time:Infinity;
+  }
   function queue(state){
-    const schedules=ensure(state),today=dateKey();
+    const schedules=ensure(state),now=Date.now(),today=dateKey();
     const ids=new Set(state.reviewWords.map(Number).filter(Number.isFinite));
     Object.keys(schedules).forEach(id=>{
+      if(state.fsrsCards[id])return;
       const item=schedules[id];
-      if(item&&typeof item==='object'&&typeof item.due==='string'&&item.due<=today)ids.add(Number(id));
+      if(item&&typeof item.due==='string'&&item.due<=today)ids.add(Number(id));
+    });
+    Object.keys(state.fsrsCards).forEach(id=>{
+      if(cardDue(state.fsrsCards[id])<=now)ids.add(Number(id));
     });
     return [...ids].filter(id=>Number.isFinite(id)).sort((a,b)=>{
-      const da=schedules[a]?.due||today,db=schedules[b]?.due||today;
-      return da.localeCompare(db)||a-b;
+      const ca=state.fsrsCards[a],cb=state.fsrsCards[b];
+      const da=ca?cardDue(ca):(schedules[a]?.due?Date.parse(schedules[a].due+'T00:00:00'):now);
+      const db=cb?cardDue(cb):(schedules[b]?.due?Date.parse(schedules[b].due+'T00:00:00'):now);
+      return da-db||a-b;
     });
   }
   function add(state,id){
@@ -42,32 +55,29 @@
     if(!state.reviewWords.some(x=>Number(x)===Number(id)))state.reviewWords.push(Number(id));
     return schedules[key];
   }
-  function rate(state,id,rating,now=new Date()){
+  async function rate(state,id,rating,now=new Date()){
     if(!Number.isFinite(Number(id)))return null;
     const schedules=ensure(state),key=String(Number(id)),today=dateKey(now);
-    const item=schedules[key]||{interval:0,ease:2.5,reps:0,lapses:0,due:today,lastReviewed:null};
-    const grade=Math.max(0,Math.min(3,Math.trunc(Number(rating)||0)));
-    const intervalBefore=Math.max(0,Number(item.interval)||0);
-    let interval=intervalBefore;
-    let ease=Math.max(1.3,Number(item.ease)||2.5);
-    let reps=Math.max(0,Number(item.reps)||0);
-    let lapses=Math.max(0,Number(item.lapses)||0);
-    if(grade===0){
-      interval=1;reps=0;lapses++;ease=Math.max(1.3,ease-0.2);
-    }else if(grade===1){
-      interval=Math.max(1,Math.round(interval*1.2));reps++;ease=Math.max(1.3,ease-0.15);
-    }else if(grade===2){
-      interval=reps===0?1:reps===1?3:Math.max(1,Math.round(interval*ease));reps++;
-    }else{
-      interval=reps===0?3:reps===1?5:Math.max(1,Math.round(interval*ease*1.3));reps++;ease=Math.min(3.2,ease+0.15);
-    }
-    const result={interval,ease,reps,lapses,due:addDays(today,interval),lastReviewed:today,lastRating:grade};
-    schedules[key]=result;
+    const engine=await window.EnglishPocketFSRS.ready;
+    const previous=state.fsrsCards[key]||null;
+    const card=previous||engine.newCard(key,now);
+    const result=engine.review(card,rating,now);
+    const dueAt=new Date(result.card.dueAt);
+    const intervalAfter=Math.max(0,(dueAt.getTime()-now.getTime())/86400000);
+    const previousDue=previous?cardDue(previous):NaN;
+    const intervalBefore=Number.isFinite(previousDue)?Math.max(0,(previousDue-now.getTime())/86400000):Math.max(0,Number(schedules[key]?.interval)||0);
+    state.fsrsCards[key]=result.card;
+    state.fsrsMeta={algorithm:'FSRS-7',library:'ts-fsrs',libraryVersion:'6.0.1',desiredRetention:0.9};
     state.reviewWords=state.reviewWords.filter(x=>Number(x)!==Number(id));
-    const reviewedAt=now.toISOString();
-    state.reviewLog.push({wordId:Number(id),reviewedAt,reviewDate:today,rating:grade,intervalBefore,intervalAfter:interval,due:result.due,algorithm:'sm2-lite-v1'});
+    state.reviewLog.push({
+      wordId:Number(id),reviewedAt:now.toISOString(),reviewDate:today,
+      rating:Math.max(0,Math.min(3,Math.trunc(Number(rating)||0))),
+      fsrsGrade:Math.max(1,Math.min(4,Math.trunc(Number(rating)||0)+1)),
+      intervalBefore,intervalAfter,due:dateKey(dueAt),algorithm:'fsrs-7',
+      fsrsRevlog:result.revlog
+    });
     if(state.reviewLog.length>MAX_REVIEW_LOG)state.reviewLog.splice(0,state.reviewLog.length-MAX_REVIEW_LOG);
-    return result;
+    return result.card;
   }
   function history(state,limit=20){
     ensure(state);
