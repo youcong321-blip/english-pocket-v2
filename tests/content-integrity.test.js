@@ -26,7 +26,7 @@ function normalize(value) {
 }
 
 function assertUniqueRecords(records, { label, textField }) {
-  const ids = records.map(item => item.id);
+  const ids = Array.from(records, item => item.id);
   assert.ok(ids.every(Number.isInteger), label + ': every record must have an integer id');
   assert.equal(new Set(ids).size, records.length, label + ': duplicate ids');
   assert.deepEqual(
@@ -35,15 +35,15 @@ function assertUniqueRecords(records, { label, textField }) {
     label + ': ids must be continuous from 1'
   );
 
-  const normalizedText = records.map(item => normalize(item[textField]));
+  const normalizedText = Array.from(records, item => normalize(item[textField]));
   assert.ok(normalizedText.every(Boolean), label + ': empty primary text');
   assert.equal(new Set(normalizedText).size, records.length, label + ': duplicate normalized primary text');
 
   const placeholder = /(lorem ipsum|placeholder|待补充|示例内容|test data|todo)/i;
-  const placeholders = records.filter(item =>
+  const placeholders = Array.from(records).filter(item =>
     Object.values(item).some(value => typeof value === 'string' && placeholder.test(value))
   );
-  assert.deepEqual(placeholders.map(item => item.id), [], label + ': placeholder content detected');
+  assert.deepEqual(Array.from(placeholders, item => item.id), [], label + ': placeholder content detected');
 }
 
 test('vocabulary contains exactly 1,000 complete, unique entries', () => {
