@@ -1,12 +1,19 @@
 {
   "name": "english-pocket-v2",
   "private": true,
-  "version": "3.3.0",
+  "version": "3.5.0",
   "description": "Offline-first English learning PWA",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "build:fsrs": "esbuild fsrs-entry.js --bundle --format=iife --outfile=fsrs.bundle.js --target=es2022"
+  },
+  "dependencies": {
+    "ts-fsrs": "6.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   }
 }
