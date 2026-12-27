@@ -3375,7 +3375,6 @@
   var gradeMap = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy];
   var STORAGE_KEY = "eng_pocket_v2_state";
   function normalizeRetention(value) {
-    if (value === null || value === void 0 || value === "") return 0.9;
     const number = Number(value);
     return Number.isFinite(number) ? Math.min(0.97, Math.max(0.8, number)) : 0.9;
   }
