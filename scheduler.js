@@ -69,7 +69,7 @@
     const previousDue=previous?cardDue(previous):NaN;
     const intervalBefore=Number.isFinite(previousDue)?Math.max(0,(previousDue-now.getTime())/86400000):Math.max(0,Number(schedules[key]?.interval)||0);
     state.fsrsCards[key]=result.card;
-    state.fsrsMeta={algorithm:'FSRS-7',library:'ts-fsrs',libraryVersion:'6.0.1',desiredRetention:0.9};
+    state.fsrsMeta={algorithm:'FSRS-7',library:'ts-fsrs',libraryVersion:'6.0.1',desiredRetention:engine.desiredRetention};
     state.reviewWords=state.reviewWords.filter(x=>Number(x)!==Number(id));
     state.reviewLog.push({
       wordId:Number(id),reviewedAt:now.toISOString(),reviewDate:today,
