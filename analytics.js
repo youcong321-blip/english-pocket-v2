@@ -15,7 +15,7 @@
     const first=days[0].date,last=days[6].date;
     const reviews=(Array.isArray(state.reviewLog)?state.reviewLog:[]).filter(x=>{
       if(!x||typeof x.reviewedAt!=='string')return false;
-      const key=x.reviewedAt.slice(0,10);
+      const key=typeof x.reviewDate==='string'?x.reviewDate:x.reviewedAt.slice(0,10);
       return key>=first&&key<=last&&Number.isFinite(Date.parse(x.reviewedAt));
     });
     const ratings=[0,0,0,0];
