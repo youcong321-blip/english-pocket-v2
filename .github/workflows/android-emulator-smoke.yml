@@ -38,21 +38,27 @@ jobs:
             adb shell wm density
             adb shell pm list packages | grep -q 'com.android.chrome'
 
-            # Disable Chrome's first-run experience for this clean, disposable test emulator.
-            adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
-            adb shell am force-stop com.android.chrome
+            # Start Chrome, dismiss its first-run screen using touch plus keyboard accessibility.
             adb shell am start -a android.intent.action.VIEW -d 'https://youcong321-blip.github.io/english-pocket-v2/' com.android.chrome
-            sleep 35
+            sleep 8
+            adb shell input tap 540 2093
+            adb shell input keyevent 20
+            adb shell input keyevent 66
+            sleep 10
+            adb shell screencap -p /sdcard/chrome-after-onboarding.png
+            adb pull /sdcard/chrome-after-onboarding.png chrome-after-onboarding.png
 
-            # Capture visual and diagnostic evidence before checking page content.
+            # Launch the target URL again after Chrome setup.
+            adb shell am start -a android.intent.action.VIEW -d 'https://youcong321-blip.github.io/english-pocket-v2/' com.android.chrome
+            sleep 30
+
+            # Collect evidence before the assertion.
             adb shell screencap -p /sdcard/android-pwa.png
             adb pull /sdcard/android-pwa.png android-pwa.png
             adb logcat -d -t 8000 > android-logcat.txt
             adb shell dumpsys activity activities > android-activities.txt
             adb shell uiautomator dump /sdcard/window.xml
             adb pull /sdcard/window.xml android-window.xml
-
-            # Check visible home-page content, not the HTML document title.
             grep -q '今日任务' android-window.xml
 
       - name: Upload Android emulator evidence
@@ -61,6 +67,7 @@ jobs:
         with:
           name: android-emulator-smoke-evidence
           path: |
+            chrome-after-onboarding.png
             android-window.xml
             android-pwa.png
             android-logcat.txt
