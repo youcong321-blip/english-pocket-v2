@@ -42,7 +42,7 @@ jobs:
             sleep 25
             adb shell uiautomator dump /sdcard/window.xml
             adb pull /sdcard/window.xml android-window.xml
-            grep -q '每日英语口袋本' android-window.xml
+            grep -q '今日任务' android-window.xml
             adb shell screencap -p /sdcard/android-pwa.png
             adb pull /sdcard/android-pwa.png android-pwa.png
             adb logcat -d -t 5000 > android-logcat.txt
