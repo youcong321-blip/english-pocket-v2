@@ -391,3 +391,6 @@ button:disabled{opacity:.55;cursor:not-allowed}
 /* Compact controls for importing and exporting a personal word list. */
 .custom-list-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
 .custom-list-tools button{flex:1 1 120px;min-height:40px}
+
+.quiz-scope-note{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.quiz-scope-note span{font-size:.9rem;font-weight:600}
