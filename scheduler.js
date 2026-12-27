@@ -40,7 +40,9 @@
     Object.keys(state.fsrsCards).forEach(id=>{
       if(cardDue(state.fsrsCards[id])<=now)ids.add(Number(id));
     });
+    const manuallyQueued=new Set(state.reviewWords.map(Number));
     return [...ids].filter(id=>Number.isFinite(id)).sort((a,b)=>{
+      if(manuallyQueued.has(a)!==manuallyQueued.has(b))return manuallyQueued.has(a)?-1:1;
       const ca=state.fsrsCards[a],cb=state.fsrsCards[b];
       const da=ca?cardDue(ca):(schedules[a]?.due?Date.parse(schedules[a].due+'T00:00:00'):now);
       const db=cb?cardDue(cb):(schedules[b]?.due?Date.parse(schedules[b].due+'T00:00:00'):now);
