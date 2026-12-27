@@ -32,60 +32,27 @@ jobs:
           disable-animations: true
           script: |
             set -euxo pipefail
-            APP_URL='https://youcong321-blip.github.io/english-pocket-v2/'
-
             adb wait-for-device
             adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
             adb shell wm size
             adb shell wm density
             adb shell pm list packages | grep -q 'com.android.chrome'
 
-            # First Chrome launch can show its first-run experience and block the URL intent.
-            adb shell am start -a android.intent.action.VIEW -d "$APP_URL" com.android.chrome
-            sleep 4
-            for attempt in 1 2 3 4 5; do
-              adb shell uiautomator dump /sdcard/chrome-setup.xml >/dev/null
-              adb pull /sdcard/chrome-setup.xml chrome-setup.xml >/dev/null
-              tap_point="$(python3 - <<'PY'
-            import xml.etree.ElementTree as ET
-            try:
-                root = ET.parse("chrome-setup.xml").getroot()
-            except (OSError, ET.ParseError):
-                raise SystemExit(0)
-            dismiss = {
-                "Use without an account",
-                "Continue without an account",
-                "No thanks",
-                "Not now",
-                "Skip",
-            }
-            for node in root.iter("node"):
-                label = (node.attrib.get("text", "") or node.attrib.get("content-desc", "")).strip()
-                if label in dismiss and node.attrib.get("enabled") == "true":
-                    bounds = node.attrib.get("bounds", "")
-                    try:
-                        left_top, right_bottom = bounds.strip("[]").split("][")
-                        x1, y1 = map(int, left_top.split(","))
-                        x2, y2 = map(int, right_bottom.split(","))
-                        print((x1 + x2) // 2, (y1 + y2) // 2)
-                    except ValueError:
-                        pass
-                    break
-            PY
-              )"
-              if [ -z "$tap_point" ]; then
-                break
-              fi
-              read -r tap_x tap_y <<< "$tap_point"
-              adb shell input tap "$tap_x" "$tap_y"
-              sleep 3
-            done
+            # Launch once to surface Chrome's first-run screen, then dismiss its known opt-out button.
+            adb shell am start -a android.intent.action.VIEW -d 'https://youcong321-blip.github.io/english-pocket-v2/' com.android.chrome
+            sleep 5
+            adb shell uiautomator dump /sdcard/chrome-setup.xml
+            adb pull /sdcard/chrome-setup.xml chrome-setup.xml
+            adb shell screencap -p /sdcard/chrome-setup.png
+            adb pull /sdcard/chrome-setup.png chrome-setup.png
+            adb shell input tap 540 2093
+            sleep 5
 
-            # Re-send the URL after dismissing Chrome onboarding; the first intent may have been consumed.
-            adb shell am start -a android.intent.action.VIEW -d "$APP_URL" com.android.chrome
+            # Re-send the URL after Chrome's first-run screen has been dismissed.
+            adb shell am start -a android.intent.action.VIEW -d 'https://youcong321-blip.github.io/english-pocket-v2/' com.android.chrome
             sleep 30
 
-            # Always collect evidence before assertions so failures remain diagnosable.
+            # Collect evidence before assertions so a failed check remains diagnosable.
             adb shell uiautomator dump /sdcard/window.xml
             adb pull /sdcard/window.xml android-window.xml
             adb shell screencap -p /sdcard/android-pwa.png
@@ -93,12 +60,8 @@ jobs:
             adb logcat -d -t 8000 > android-logcat.txt
             adb shell dumpsys activity activities > android-activities.txt
 
-            # Assert a real app home-page label, not the document title guessed in the first test.
-            if ! grep -q '今日任务' android-window.xml; then
-              echo 'Expected app home content was not found in Android UI hierarchy.'
-              echo 'Captured screenshot, UI hierarchy, activity state, and logcat are available in the artifact.'
-              exit 1
-            fi
+            # Check visible home-page content, not the HTML document title.
+            grep -q '今日任务' android-window.xml
 
       - name: Upload Android emulator evidence
         if: always()
@@ -107,6 +70,7 @@ jobs:
           name: android-emulator-smoke-evidence
           path: |
             chrome-setup.xml
+            chrome-setup.png
             android-window.xml
             android-pwa.png
             android-logcat.txt
