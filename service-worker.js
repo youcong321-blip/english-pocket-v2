@@ -1,8 +1,8 @@
 const CACHE_PREFIX = 'english-pocket-v2-';
-const CACHE = 'english-pocket-v2-v8';
+const CACHE = 'english-pocket-v2-v9';
 const ASSETS = [
   './', './index.html', './manifest.json',
-  './style.css', './scheduler.js', './app.js',
+  './style.css', './scheduler.js', './analytics.js', './app.js',
   './vocab.js', './phrases.js', './dialogues.js', './grammar.js', './reading.js',
   './icon-192.png', './icon-512.png'
 ];
