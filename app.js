@@ -411,12 +411,19 @@ function showCustomList(id){
   activeCustomListId=id;
   const words=list.wordIds.map(id=>VOCAB.find(w=>w.id===id)).filter(Boolean);
   $('custom-list-detail').innerHTML='<div class="card custom-list-detail-card"><div class="custom-list-detail-head"><div><h3>'+esc(list.name)+'</h3><p class="muted">'+esc(list.context||'自定义主题词单')+' · '+words.length+' 个单词</p></div><button id="custom-list-review" class="ghost-btn small">↻ 加入智能复习</button></div>'
-    +'<div class="custom-list-tools"><button id="custom-list-export" class="ghost-btn small" type="button">导出词单</button><button id="custom-list-import" class="ghost-btn small" type="button">导入单词</button><input id="custom-list-import-file" class="hidden" type="file" accept=".json,.txt,.csv,text/plain,text/csv,application/json"></div>'
+    +'<div class="custom-list-tools"><button id="custom-list-practice" class="primary-btn small" type="button" '+(words.length<2?'disabled':'')+'>开始词单练习</button><button id="custom-list-export" class="ghost-btn small" type="button">导出词单</button><button id="custom-list-import" class="ghost-btn small" type="button">导入单词</button><input id="custom-list-import-file" class="hidden" type="file" accept=".json,.txt,.csv,text/plain,text/csv,application/json"></div>'
     +(words.map(w=>'<div class="custom-list-word"><div><strong>'+esc(w.word)+'</strong><small>'+esc(w.meaning)+'</small></div><button class="ghost-btn small" data-remove-custom-word="'+w.id+'">移除</button></div>').join('')||'<p class="muted center">词单还是空的。回到词库，把相关单词加入这里，或导入 TXT / CSV / JSON 文件。</p>')
     +'<button id="custom-list-delete" class="danger-btn">删除这个词单</button></div>';
   $('custom-list-detail').querySelectorAll('[data-remove-custom-word]').forEach(b=>b.addEventListener('click',()=>{
     list.wordIds=list.wordIds.filter(x=>x!==Number(b.dataset.removeCustomWord));save();showCustomList(id);renderCustomLists();
   }));
+  $('custom-list-practice').addEventListener('click',()=>{
+    if(words.length<2){toast('至少需要 2 个单词才能开始练习');return;}
+    quizWordIds=words.map(w=>w.id);
+    $('quiz-scope-text').textContent='当前词单：'+list.name+' · '+words.length+' 个单词';
+    $('quiz-scope-note').classList.remove('hidden');
+    switchPage('words');document.querySelector('[data-mode="quiz"]').click();
+  });
   $('custom-list-review').addEventListener('click',()=>{
     words.forEach(w=>window.EnglishPocketSRS.add(state,w.id));save();renderReviewSummary();toast('已将 '+words.length+' 个单词加入智能复习');
   });
@@ -521,9 +528,14 @@ document.querySelectorAll('[data-rating]').forEach(b=>b.addEventListener('click'
 }));
 
 // ---------- 测验 ----------
-let quizAnswer=null,quizLocked=false;
+let quizAnswer=null,quizLocked=false,quizWordIds=null;
+function quizPool(){
+  if(!Array.isArray(quizWordIds))return VOCAB;
+  const ids=new Set(quizWordIds.map(Number));
+  return VOCAB.filter(w=>ids.has(w.id));
+}
 function quizSample(count,excludeId=null){
-  const pool=VOCAB.filter(w=>w.id!==excludeId);
+  const pool=quizPool().filter(w=>w.id!==excludeId);
   const out=[];
   while(out.length<Math.min(count,pool.length)){
     const w=pool[Math.floor(Math.random()*pool.length)];
@@ -545,10 +557,11 @@ function finishQuiz(ok,detail=''){
   $('quiz-next-btn').classList.remove('hidden');updateStats();
 }
 function newQuiz(){
-  if(VOCAB.length<4)return;
+  const pool=quizPool();
+  if(pool.length<2){$('quiz-word').textContent='单词不足';$('quiz-options').innerHTML='<p class="muted center">当前练习至少需要 2 个单词，请向词单添加更多词汇。</p>';$('quiz-next-btn').classList.add('hidden');return;}
   quizLocked=false;$('quiz-feedback').textContent='';$('quiz-next-btn').classList.add('hidden');
   const type=$('quiz-type').value||'choice';
-  quizAnswer=VOCAB[Math.floor(Math.random()*VOCAB.length)];
+  quizAnswer=pool[Math.floor(Math.random()*pool.length)];
   $('quiz-word').textContent=quizAnswer.word;$('quiz-phonetic').textContent=quizAnswer.phonetic;
   $('quiz-word').parentElement.classList.remove('hidden');
   $('quiz-options').innerHTML='';
@@ -614,6 +627,7 @@ function newQuiz(){
 }
 $('quiz-type').addEventListener('change',newQuiz);
 $('quiz-next-btn').addEventListener('click',newQuiz);
+$('quiz-clear-scope').addEventListener('click',()=>{quizWordIds=null;$('quiz-scope-note').classList.add('hidden');newQuiz();});
 $('quiz-speak').addEventListener('click',()=>{if(quizAnswer)speak(quizAnswer.word);});
 
 // ---------- 口语 ----------
