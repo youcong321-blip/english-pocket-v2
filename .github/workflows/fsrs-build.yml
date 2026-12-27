@@ -19,7 +19,6 @@ on:
 
 jobs:
   build:
-    if: ${{ hashFiles('fsrs-entry.js') != '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
