@@ -38,13 +38,14 @@ jobs:
             adb shell wm density
             adb shell pm list packages | grep -q 'com.android.chrome'
 
-            # Start Chrome, dismiss its first-run screen using touch plus keyboard accessibility.
+            # Start Chrome and clear its first-run screen using a touch gesture and keyboard activation.
             adb shell am start -a android.intent.action.VIEW -d 'https://youcong321-blip.github.io/english-pocket-v2/' com.android.chrome
             sleep 8
-            adb shell input tap 540 2093
-            adb shell input keyevent 20
+            adb shell input touchscreen swipe 540 2093 540 2093 250
+            adb shell input keyevent 61
+            adb shell input keyevent 61
             adb shell input keyevent 66
-            sleep 10
+            sleep 8
             adb shell screencap -p /sdcard/chrome-after-onboarding.png
             adb pull /sdcard/chrome-after-onboarding.png chrome-after-onboarding.png
 
