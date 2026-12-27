@@ -33,6 +33,7 @@ state.reviewWords=Array.isArray(state.reviewWords)?[...new Set(state.reviewWords
 state.reviewLog=Array.isArray(state.reviewLog)?state.reviewLog.filter(x=>isRecord(x)&&Number.isFinite(Number(x.wordId))&&Number.isFinite(Number(x.rating))&&typeof x.reviewedAt==='string').slice(-5000):[];
 state.readingCompleted=Array.isArray(state.readingCompleted)?[...new Set(state.readingCompleted.filter(Number.isFinite))]:[];
 state.courseCompleted=Array.isArray(state.courseCompleted)?[...new Set(state.courseCompleted.filter(id=>window.BEGINNER_COURSE&&window.BEGINNER_COURSE.lessons.some(lesson=>lesson.id===id)))]:[];
+state.fsrsDesiredRetention=Number.isFinite(state.fsrsDesiredRetention)?Math.min(0.97,Math.max(0.8,state.fsrsDesiredRetention)):0.9;
 state.customLists=Array.isArray(state.customLists)?state.customLists.filter(x=>isRecord(x)&&typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.wordIds)).map(x=>({id:x.id,name:x.name.slice(0,40),context:typeof x.context==='string'?x.context.slice(0,80):'',wordIds:[...new Set(x.wordIds.filter(id=>VOCAB.some(w=>w.id===id)))],createdAt:x.createdAt||null})):[];
 state.reviewSchedule=isRecord(state.reviewSchedule)?state.reviewSchedule:{};
 Object.keys(state.reviewSchedule).forEach(id=>{
@@ -902,6 +903,37 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
     }catch(e){}
   });
 }
+
+// FSRS-7 目标保留率设置
+function renderFsrsRetention(){
+  document.querySelectorAll('[data-fsrs-retention]').forEach(button=>{
+    button.classList.toggle('active',Math.abs(Number(button.dataset.fsrsRetention)-state.fsrsDesiredRetention)<0.001);
+  });
+  const summary=$('fsrs-retention-summary');
+  if(summary)summary.textContent='当前目标：'+Math.round(state.fsrsDesiredRetention*100)+'%。调整后只影响之后的新复习安排，不会清空已有 FSRS 卡片。';
+}
+document.querySelectorAll('[data-fsrs-retention]').forEach(button=>button.addEventListener('click',async()=>{
+  const previous=state.fsrsDesiredRetention;
+  const next=Number(button.dataset.fsrsRetention);
+  const controls=[...document.querySelectorAll('[data-fsrs-retention]')];
+  controls.forEach(control=>control.disabled=true);
+  try{
+    const engine=await window.EnglishPocketFSRS.configure(next);
+    state.fsrsDesiredRetention=engine.desiredRetention;
+    state.fsrsMeta={algorithm:'FSRS-7',library:'ts-fsrs',libraryVersion:'6.0.1',desiredRetention:engine.desiredRetention};
+    if(!save())throw new Error('storage');
+    renderFsrsRetention();
+    toast('FSRS-7 目标保留率已调整为 '+Math.round(engine.desiredRetention*100)+'%');
+  }catch(error){
+    state.fsrsDesiredRetention=previous;
+    try{await window.EnglishPocketFSRS.configure(previous);}catch(_){}
+    renderFsrsRetention();
+    toast('设置未能保存，已恢复原来的复习目标');
+  }finally{
+    controls.forEach(control=>control.disabled=false);
+  }
+}));
+renderFsrsRetention();
 
 // 发音语速设置
 function renderSpeechRate(){
