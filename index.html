@@ -134,11 +134,11 @@
       <div id="mode-review" class="hidden">
         <div class="review-summary card">
           <div class="review-summary-number"><strong id="review-due-count">0</strong><span>张今日待复习</span></div>
-          <p class="muted">根据每次回忆难度自动安排下次复习时间。每天花几分钟，逐步把短期记忆变成长期记忆。</p>
+          <p class="muted">由 FSRS-7 根据回忆评分与记忆状态安排复习。旧版复习记录会保留，不会伪造历史；每个旧词首次评分后开始建立 FSRS 记忆状态。每天花几分钟，逐步把短期记忆变成长期记忆。</p>
           <button id="review-start-btn" class="primary-btn">开始智能复习</button>
         </div>
         <div id="review-session" class="hidden">
-          <div class="review-session-top"><span id="review-counter">0 / 0</span><span id="review-due-label">间隔重复</span></div>
+          <div class="review-session-top"><span id="review-counter">0 / 0</span><span id="review-due-label">FSRS-7 间隔复习</span></div>
           <div class="review-card card">
             <span id="review-category" class="chip"></span>
             <div id="review-word" class="fc-word"></div>
@@ -282,6 +282,7 @@
 <script src="dialogues.js"></script>
 <script src="grammar.js"></script>
 <script src="reading.js"></script>
+<script src="fsrs.bundle.js"></script>
 <script src="scheduler.js"></script>
 <script src="analytics.js"></script>
 <script src="wordlists.js"></script>

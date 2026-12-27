@@ -502,14 +502,22 @@ $('review-show-answer').addEventListener('click',()=>{
 $('review-speak').addEventListener('click',()=>{
   const w=VOCAB.find(x=>x.id===reviewCurrentId);if(w)speak(w.word);
 });
-document.querySelectorAll('[data-rating]').forEach(b=>b.addEventListener('click',()=>{
+document.querySelectorAll('[data-rating]').forEach(b=>b.addEventListener('click',async()=>{
   if(reviewCurrentId===null)return;
   const id=reviewCurrentId;
-  window.EnglishPocketSRS.rate(state,id,Number(b.dataset.rating));
-  bumpToday('srs:'+id);save();
-  reviewSessionIds.splice(reviewIndex,1);
-  reviewCurrentId=null;
-  renderReviewCard();renderReviewSummary();updateStats();
+  const ratingButtons=[...document.querySelectorAll('[data-rating]')];
+  ratingButtons.forEach(button=>button.disabled=true);
+  try{
+    await window.EnglishPocketSRS.rate(state,id,Number(b.dataset.rating));
+    bumpToday('srs:'+id);save();
+    reviewSessionIds.splice(reviewIndex,1);
+    reviewCurrentId=null;
+    renderReviewCard();renderReviewSummary();updateStats();
+  }catch(error){
+    toast('FSRS-7 复习模块暂时无法使用，请检查页面是否已更新后重试。');
+  }finally{
+    ratingButtons.forEach(button=>button.disabled=false);
+  }
 }));
 
 // ---------- 测验 ----------
