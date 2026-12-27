@@ -5,6 +5,12 @@ on:
     branches: [main]
     paths:
       - 'fsrs-entry.js'
+      - 'scheduler.js'
+      - 'app.js'
+      - 'index.html'
+      - 'service-worker.js'
+      - 'README.md'
+      - 'V3.0_ROADMAP.md'
       - 'package.json'
       - 'package-lock.json'
       - 'tests/fsrs.test.js'
@@ -13,6 +19,12 @@ on:
     branches: [main]
     paths:
       - 'fsrs-entry.js'
+      - 'scheduler.js'
+      - 'app.js'
+      - 'index.html'
+      - 'service-worker.js'
+      - 'README.md'
+      - 'V3.0_ROADMAP.md'
       - 'package.json'
       - 'package-lock.json'
       - 'tests/fsrs.test.js'
