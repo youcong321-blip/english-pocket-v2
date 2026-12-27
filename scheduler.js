@@ -65,7 +65,7 @@
     schedules[key]=result;
     state.reviewWords=state.reviewWords.filter(x=>Number(x)!==Number(id));
     const reviewedAt=now.toISOString();
-    state.reviewLog.push({wordId:Number(id),reviewedAt,rating:grade,intervalBefore,intervalAfter:interval,due:result.due,algorithm:'sm2-lite-v1'});
+    state.reviewLog.push({wordId:Number(id),reviewedAt,reviewDate:today,rating:grade,intervalBefore,intervalAfter:interval,due:result.due,algorithm:'sm2-lite-v1'});
     if(state.reviewLog.length>MAX_REVIEW_LOG)state.reviewLog.splice(0,state.reviewLog.length-MAX_REVIEW_LOG);
     return result;
   }
