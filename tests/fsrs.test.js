@@ -19,11 +19,13 @@ test('official ts-fsrs library runs FSRS-7 for all four grades',async()=>{
   }
 });
 
-test('generated offline browser bundle exposes serializable FSRS-7 cards and revlogs',async()=>{
-  const context={window:{},Date,Promise,console};
+test('generated offline bundle restores serialized FSRS cards and maps four grades',async()=>{
+  const context={window:{},localStorage:{getItem:()=>JSON.stringify({fsrsDesiredRetention:0.95})},Date,Promise,console};
   vm.runInNewContext(fs.readFileSync(require.resolve('../fsrs.bundle.js'),'utf8'),context);
-  const engine=await context.window.EnglishPocketFSRS.ready;
+  const api=context.window.EnglishPocketFSRS;
+  const engine=await api.ready;
   assert.equal(engine.version,'FSRS-7');
+  assert.equal(engine.desiredRetention,0.95);
   const now=new Date('2026-12-27T12:00:00.000Z');
   const card=engine.newCard('browser-test',now);
   assert.equal(typeof card.dueAt,'string');
@@ -34,4 +36,13 @@ test('generated offline browser bundle exposes serializable FSRS-7 cards and rev
     assert.equal(result.revlog.rating,grade+1);
     assert.ok(result.card.stability>0);
   }
+});
+
+test('retention can be changed and is clamped to safe supported bounds',async()=>{
+  const context={window:{},localStorage:{getItem:()=>null},Date,Promise,console};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../fsrs.bundle.js'),'utf8'),context);
+  const api=context.window.EnglishPocketFSRS;
+  assert.equal((await api.configure(0.85)).desiredRetention,0.85);
+  assert.equal((await api.configure(0.5)).desiredRetention,0.8);
+  assert.equal((await api.configure(0.99)).desiredRetention,0.97);
 });
