@@ -1,7 +1,7 @@
 {
   "name": "english-pocket-v2",
   "private": true,
-  "version": "3.7.0",
+  "version": "3.8.0",
   "description": "Offline-first English learning PWA",
   "scripts": {
     "test": "node --test",
