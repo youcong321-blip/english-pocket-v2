@@ -43,7 +43,7 @@ jobs:
 
   vendor:
     needs: build
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'v3.5-fsrs7' }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'v3.5-fsrs7' || github.event.pull_request.head.ref == 'v3.8-fsrs-retention') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
