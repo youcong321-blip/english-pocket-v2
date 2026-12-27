@@ -25,7 +25,7 @@
       if(!data||data.app!=='english-pocket-wordlist'||data.formatVersion!==1||!Array.isArray(data.words))throw new Error('unsupported-format');
       candidates=data.words.map(item=>typeof item==='string'?item:item&&item.word);
     }else{
-      candidates=source.split(/[\\s,;，；]+/);
+      candidates=source.split(/[\s,;，；]+/);
     }
     const lookup=new Map((Array.isArray(vocab)?vocab:[]).map(w=>[normalizeWord(w.word),w.id]));
     const ids=[],unknown=[],seen=new Set();
