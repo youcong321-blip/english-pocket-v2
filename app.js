@@ -708,6 +708,19 @@ function renderGrammar(){
 }
 
 // ---------- 统计 / 我的 ----------
+function renderLearningAnalytics(){
+  const root=$('learning-analytics');if(!root||!window.EnglishPocketAnalytics)return;
+  const data=window.EnglishPocketAnalytics.weekly(state);
+  const max=Math.max(1,...data.days.map(x=>x.count));
+  const bars=data.days.map(day=>{
+    const height=day.count?Math.max(8,Math.round(day.count/max*100)):0;
+    return '<div class="learning-bar-col"><strong>'+day.count+'</strong><div class="learning-bar-track"><div class="learning-bar-fill" style="height:'+height+'%"></div></div><span>'+day.label+'</span></div>';
+  }).join('');
+  const [again,hard,good,easy]=data.ratings;
+  root.innerHTML='<div class="learning-analytics-summary"><div><strong>'+data.total+'</strong><span>近 7 天学习次数</span></div><div><strong>'+data.average+'</strong><span>日均学习次数</span></div><div><strong>'+data.reviewCount+'</strong><span>近 7 天复习</span></div><div><strong>'+data.allTimeReviews+'</strong><span>累计复习记录</span></div></div>'
+    +'<div class="learning-chart" role="img" aria-label="近七天每日学习次数：'+data.days.map(x=>x.label+' '+x.count).join('，')+'">'+bars+'</div>'
+    +'<p class="learning-rating-summary">近 7 天复习反馈：忘记 '+again+' · 困难 '+hard+' · 记得 '+good+' · 轻松 '+easy+'</p>';
+}
 function updateStats(){
   const today=state.todayCountByDate[todayStr()]||0;
   $('header-today-count').textContent=today;
@@ -724,6 +737,7 @@ function updateStats(){
   $('review-due-count').textContent=dueCount;
   const reviewStat=$('stat-review-due');if(reviewStat)reviewStat.textContent=dueCount;
   const homeCount=$('home-review-count');if(homeCount)homeCount.textContent=dueCount;
+  renderLearningAnalytics();
   $('content-counts').textContent='单词 '+VOCAB.length+' 个 · 口语 '+PHRASES.length+' 条 · 场景对话 '+DIALOGUES.length+' 组 · 语法点 '+GRAMMAR.length+' 个 · 阅读 '+(window.READING_DATA||[]).length+' 篇 · 自建词单 '+state.customLists.length+' 个';
 }
 $('reset-btn').addEventListener('click',()=>{
