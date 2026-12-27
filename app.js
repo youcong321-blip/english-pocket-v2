@@ -410,14 +410,48 @@ function showCustomList(id){
   const list=state.customLists.find(x=>x.id===id);if(!list)return;
   activeCustomListId=id;
   const words=list.wordIds.map(id=>VOCAB.find(w=>w.id===id)).filter(Boolean);
-  $('custom-list-detail').innerHTML='<div class="card custom-list-detail-card"><div class="custom-list-detail-head"><div><h3>'+esc(list.name)+'</h3><p class="muted">'+esc(list.context||'自定义主题词单')+' · '+words.length+' 个单词</p></div><button id="custom-list-review" class="ghost-btn small">↻ 复习本词单</button></div>'
-    +(words.map(w=>'<div class="custom-list-word"><div><strong>'+esc(w.word)+'</strong><small>'+esc(w.meaning)+'</small></div><button class="ghost-btn small" data-remove-custom-word="'+w.id+'">移除</button></div>').join('')||'<p class="muted center">词单还是空的。回到词库，把相关单词加入这里。</p>')
+  $('custom-list-detail').innerHTML='<div class="card custom-list-detail-card"><div class="custom-list-detail-head"><div><h3>'+esc(list.name)+'</h3><p class="muted">'+esc(list.context||'自定义主题词单')+' · '+words.length+' 个单词</p></div><button id="custom-list-review" class="ghost-btn small">↻ 加入智能复习</button></div>'
+    +'<div class="custom-list-tools"><button id="custom-list-export" class="ghost-btn small" type="button">导出词单</button><button id="custom-list-import" class="ghost-btn small" type="button">导入单词</button><input id="custom-list-import-file" class="hidden" type="file" accept=".json,.txt,.csv,text/plain,text/csv,application/json"></div>'
+    +(words.map(w=>'<div class="custom-list-word"><div><strong>'+esc(w.word)+'</strong><small>'+esc(w.meaning)+'</small></div><button class="ghost-btn small" data-remove-custom-word="'+w.id+'">移除</button></div>').join('')||'<p class="muted center">词单还是空的。回到词库，把相关单词加入这里，或导入 TXT / CSV / JSON 文件。</p>')
     +'<button id="custom-list-delete" class="danger-btn">删除这个词单</button></div>';
   $('custom-list-detail').querySelectorAll('[data-remove-custom-word]').forEach(b=>b.addEventListener('click',()=>{
     list.wordIds=list.wordIds.filter(x=>x!==Number(b.dataset.removeCustomWord));save();showCustomList(id);renderCustomLists();
   }));
   $('custom-list-review').addEventListener('click',()=>{
     words.forEach(w=>window.EnglishPocketSRS.add(state,w.id));save();renderReviewSummary();toast('已将 '+words.length+' 个单词加入智能复习');
+  });
+  $('custom-list-export').addEventListener('click',()=>{
+    const payload=window.EnglishPocketWordlists.exportData(list,words);
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=(list.name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'word-list')+'.json';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    toast('词单已导出，可保存或发送到其他设备');
+  });
+  const importInput=$('custom-list-import-file');
+  $('custom-list-import').addEventListener('click',()=>importInput.click());
+  importInput.addEventListener('change',e=>{
+    const file=e.target.files&&e.target.files[0];e.target.value='';
+    if(!file)return;
+    if(file.size>1024*1024){toast('文件超过 1 MB，已取消导入');return;}
+    const reader=new FileReader();
+    reader.onerror=()=>toast('文件读取失败，请重试');
+    reader.onload=()=>{
+      try{
+        const result=window.EnglishPocketWordlists.parseImport(reader.result,VOCAB);
+        const before=list.wordIds.length;
+        const existing=new Set(list.wordIds);
+        result.ids.forEach(wordId=>{if(!existing.has(wordId)){existing.add(wordId);list.wordIds.push(wordId);}});
+        const added=list.wordIds.length-before;
+        if(!save()){list.wordIds.splice(before);toast('存储空间不足，导入未能保存');return;}
+        renderCustomLists();
+        const unknownText=result.unknown.length?'；未匹配 '+result.unknown.length+' 个词':'';
+        toast('导入完成：新增 '+added+' 个，重复 '+(result.ids.length-added)+' 个'+unknownText);
+      }catch(err){
+        toast(err.message==='unsupported-format'?'不支持此 JSON 格式，请使用本应用导出的词单文件':err.message==='invalid-json'?'JSON 文件格式错误':'文件为空或内容无法识别');
+      }
+    };
+    reader.readAsText(file);
   });
   $('custom-list-delete').addEventListener('click',()=>{
     if(!confirm('删除词单「'+list.name+'」？不会删除原始词汇或学习记录。'))return;

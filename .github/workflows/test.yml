@@ -23,5 +23,6 @@ jobs:
           node --check app.js
           node --check scheduler.js
           node --check analytics.js
+          node --check wordlists.js
           node --check reading.js
           node --check service-worker.js
