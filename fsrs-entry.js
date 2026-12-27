@@ -1,3 +1,4 @@
+/* Browser entry for the pinned official FSRS-7 scheduler. */
 import { DefaultScheduler, Rating } from 'ts-fsrs';
 
 const gradeMap = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy];
