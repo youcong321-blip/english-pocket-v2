@@ -20,7 +20,7 @@ test('weekly analytics uses local calendar dates and chronological order',()=>{
 test('review analytics counts only valid events in the seven-day window',()=>{
  const a=load(),now=new Date(2026,11,27,12);
  const result=a.weekly({todayCountByDate:{},reviewLog:[
-  {reviewedAt:'2026-12-27T10:00:00.000Z',rating:0},
+  {reviewedAt:'2026-12-26T23:00:00.000Z',reviewDate:'2026-12-27',rating:0},
   {reviewedAt:'2026-12-25T10:00:00.000Z',rating:2},
   {reviewedAt:'2026-12-20T10:00:00.000Z',rating:3},
   {reviewedAt:'not-a-date',rating:1},
@@ -36,4 +36,12 @@ test('empty and malformed state produces zeroed analytics',()=>{
  assert.equal(result.reviewCount,0);
  assert.equal(result.average,0);
  assert.deepEqual(Array.from(result.ratings),[0,0,0,0]);
+});
+
+test('weekly review analytics prefers stored local review date over UTC timestamp',()=>{
+ const result=load().weekly({todayCountByDate:{},reviewLog:[
+  {reviewedAt:'2026-12-26T23:30:00.000Z',reviewDate:'2026-12-27',rating:2}
+ ]},new Date(2026,11,27,12));
+ assert.equal(result.reviewCount,1);
+ assert.equal(result.ratings[2],1);
 });
