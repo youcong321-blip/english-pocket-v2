@@ -1,0 +1,46 @@
+name: FSRS browser bundle
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'fsrs-entry.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/fsrs.test.js'
+      - '.github/workflows/fsrs-build.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'fsrs-entry.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/fsrs.test.js'
+      - '.github/workflows/fsrs-build.yml'
+
+jobs:
+  build:
+    if: ${{ hashFiles('fsrs-entry.js') != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install pinned build dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run regression tests
+        run: npm test
+      - name: Build offline FSRS browser bundle
+        run: npm run build:fsrs
+      - name: Validate generated bundle
+        run: node --check fsrs.bundle.js
+      - name: Upload FSRS bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: fsrs-browser-bundle
+          path: fsrs.bundle.js
+          if-no-files-found: error
+          retention-days: 3
