@@ -1,4 +1,4 @@
-/* Browser entry for the pinned official FSRS-7 scheduler; built locally for offline PWA use. */
+/* Browser entry for the pinned official FSRS-7 scheduler; built locally for offline PWA use; no runtime CDN dependency. */
 import { DefaultScheduler, Rating } from 'ts-fsrs';
 
 const gradeMap = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy];
