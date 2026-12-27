@@ -38,6 +38,12 @@ test('generated offline bundle restores serialized FSRS cards and maps four grad
   }
 });
 
+test('retention defaults to 90 percent when no preference exists',async()=>{
+  const context={window:{},localStorage:{getItem:()=>null},Date,Promise,console};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../fsrs.bundle.js'),'utf8'),context);
+  assert.equal((await context.window.EnglishPocketFSRS.ready).desiredRetention,0.9);
+});
+
 test('retention can be changed and is clamped to safe supported bounds',async()=>{
   const context={window:{},localStorage:{getItem:()=>null},Date,Promise,console};
   vm.runInNewContext(fs.readFileSync(require.resolve('../fsrs.bundle.js'),'utf8'),context);
